@@ -1,6 +1,124 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script id="iepp-stabilite-boot">
+/* ==================================================================
+   STABILITÉ (module ajouté en tête de page — rien d'existant n'est supprimé)
+   1) Journal d'erreurs (JS, promesses, ressources) consultable dans la pastille « Cohérence ».
+   2) Bibliothèques externes : si le CDN principal est injoignable, reprise automatique sur un CDN de secours
+      (import/export Excel, client Supabase).
+   3) Mémoire de l'appareil (localStorage) saturée : alerte claire au lieu d'un échec silencieux.
+   4) Économie d'énergie (Android) : les tâches de fond rapides (< 5 s) sont suspendues quand l'onglet est caché.
+   5) Plusieurs onglets / fenêtres : un changement fait dans un onglet est repris par les autres.
+   ================================================================== */
+(function(){
+  'use strict';
+  if (window.IeppStabilite) return;
+  var errs = [], quotaHit = 0, lastQuotaToast = 0, altUsed = [];
+  function note(k, m, s){ errs.push({ t:Date.now(), k:k, m:String(m==null?'':m).slice(0,200), s:s||'' }); if (errs.length > 60) errs.shift(); }
+
+  /* 1) journal */
+  window.addEventListener('error', function(e){
+    var t = e && e.target;
+    if (t && t !== window && t.tagName){ note('ressource', (t.tagName||'')+' '+String(t.src||t.href||'').slice(0,120)); cdnFallback(t); return; }
+    note('js', e.message, String(e.filename||'').split('/').pop()+':'+e.lineno);
+  }, true);
+  window.addEventListener('unhandledrejection', function(e){ var r=e&&e.reason; note('promesse', (r&&r.message)||r); });
+
+  /* 2) CDN de secours */
+  var ALT = {
+    'cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js': ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'],
+    'cdn.jsdelivr.net/npm/@supabase/supabase-js@2': ['https://unpkg.com/@supabase/supabase-js@2']
+  };
+  function cdnFallback(t){
+    try{
+      if (t.tagName !== 'SCRIPT' || !t.src) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      var root = t.__altRoot || t.src, key = Object.keys(ALT).filter(function(k){ return root.indexOf(k) >= 0; })[0];
+      if (!key) return;
+      var i = t.__altI || 0, list = ALT[key]; if (i >= list.length) return;
+      var n = document.createElement('script'); n.src = list[i]; n.async = true; n.__altI = i+1; n.__altRoot = root;
+      n.onload = t.__altOnload || t.onload; n.__altOnload = n.onload;
+      document.head.appendChild(n); altUsed.push(list[i]); note('cdn-secours', list[i]);
+    }catch(e){}
+  }
+
+  /* 3) quota localStorage */
+  try{
+    var _set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k, v){
+      try{ return _set.call(this, k, v); }
+      catch(e){
+        if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014)){
+          quotaHit++; note('quota', 'écriture refusée : '+String(k).slice(0,60));
+          if (Date.now() - lastQuotaToast > 60000){
+            lastQuotaToast = Date.now();
+            try{ if (typeof window.toast === 'function') window.toast('Mémoire de cet appareil pleine : une saisie n’a pas pu être enregistrée localement. Synchronisez, puis libérez de la place (vider la Corbeille, supprimer les anciennes pièces jointes).', 'error'); }catch(_){}
+          }
+        }
+        throw e;
+      }
+    };
+  }catch(e){}
+
+  /* 4) tâches de fond rapides suspendues quand l'onglet est caché */
+  try{
+    var _int = window.setInterval;
+    window.setInterval = function(fn, ms){
+      var a = Array.prototype.slice.call(arguments);
+      if (typeof fn === 'function' && ms < 5000){ var f = fn; a[0] = function(){ if (document.hidden) return; return f.apply(this, arguments); }; }
+      return _int.apply(window, a);
+    };
+  }catch(e){}
+
+  /* 5) multi-onglets */
+  var st = null;
+  window.addEventListener('storage', function(e){
+    try{
+      if (!e.key || e.key.indexOf('iepp_') !== 0) return;
+      if (/iepp_(coh_meta|sync_meta|pending_ledger|backup)/.test(e.key) || /current_user|session/.test(e.key)) return;
+      clearTimeout(st);
+      st = setTimeout(function(){
+        try{
+          if (!window.state || !state.user) return;
+          if (typeof reloadScopedState === 'function') reloadScopedState();
+          ['users','drenaet','ieppRegistry','customServices'].forEach(function(k){ try{ state[k] = load(k, state[k]); }catch(_){} });
+          var ae = document.activeElement, busy = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+          var mb = document.getElementById('modal-backdrop'), modal = mb && mb.offsetParent !== null;
+          if (!busy && !modal && state.module && typeof navigate === 'function') navigate(state.module);
+        }catch(_){}
+      }, 700);
+    }catch(_){}
+  });
+
+  /* état de santé */
+  async function health(){
+    var h = { erreurs: errs.length, quota: quotaHit, cdnSecours: altUsed.slice(), enLigne: navigator.onLine !== false };
+    try{ var b=0; for (var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); b += k.length + (localStorage.getItem(k)||'').length; } h.lsMo = Math.round(b*2/1048576*10)/10; }catch(e){}
+    try{ if (navigator.storage && navigator.storage.estimate){ var e = await navigator.storage.estimate(); h.quotaMo = Math.round((e.quota||0)/1048576); h.usageMo = Math.round((e.usage||0)/1048576); } }catch(e){}
+    try{ h.enAttente = Object.keys(JSON.parse(localStorage.getItem('iepp_pending_ledger')||'{}')||{}).length; }catch(e){ h.enAttente = 0; }
+    return h;
+  }
+  function fill(panel){
+    health().then(function(h){
+      if (!panel || !panel.isConnected) return;
+      var rows = errs.slice(-5).reverse().map(function(x){ return '<li><span style="color:#6b7280">'+new Date(x.t).toLocaleTimeString('fr-FR')+'</span> ['+x.k+'] '+String(x.m).replace(/[<>&]/g,'')+'</li>'; }).join('');
+      var d = document.createElement('div'); d.style.cssText = 'margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px;font-size:12px';
+      d.innerHTML = '<b>Santé de l’appareil</b><br>'
+        + (h.enLigne ? '🟢 En ligne' : '🔴 Hors ligne') + ' · ' + h.enAttente + ' modification(s) en attente d’envoi'
+        + (h.lsMo != null ? ' · stockage local ≈ ' + h.lsMo + ' Mo' : '')
+        + (h.quotaMo ? ' · espace navigateur ' + h.usageMo + '/' + h.quotaMo + ' Mo' : '')
+        + (h.quota ? '<br><span style="color:#dc2626">⚠ ' + h.quota + ' écriture(s) refusée(s) : mémoire pleine</span>' : '')
+        + (h.cdnSecours.length ? '<br>CDN de secours utilisé : ' + h.cdnSecours.length + ' fois' : '')
+        + '<br>Erreurs enregistrées cette session : <b>' + h.erreurs + '</b>' + (rows ? '<ul style="margin:3px 0 0 16px;padding:0">' + rows + '</ul>' : '');
+      var old = panel.querySelector('[data-stab]'); if (old) old.remove(); d.setAttribute('data-stab','1');
+      var btn = panel.querySelector('#iepp-coh-go'); (btn && btn.parentNode ? btn.parentNode : panel).insertAdjacentElement('beforebegin', d);
+    });
+  }
+  window.IeppStabilite = { health: health, fill: fill, errors: function(){ return errs.slice(); }, note: note };
+})();
+</script>
+
 <script id="iepp-stockage-etendu">
 /* STOCKAGE ÉTENDU : le navigateur limite localStorage à ~5 Mo. Dès qu'une écriture dépasse cette limite, la donnée est automatiquement
    enregistrée dans IndexedDB (capacité = plusieurs centaines de Mo ou plus) — l'application continue d'utiliser localStorage comme avant.
@@ -1699,7 +1817,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#16a34a!import
       <button class="icon-btn" onclick="logout()" title="Déconnexion">↩</button>
     </div>
     <div class="sb-footer" style="padding:12px 14px;margin-top:8px;border-top:1px solid var(--line);font-size:10px;line-height:1.55;color:#607089;text-align:center">
-      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le lundi 02 novembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
+      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le vendredi 13 novembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
     </div>
   </aside>
 
@@ -1732,7 +1850,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#16a34a!import
       <!-- Page content injected here -->
     </div>
     <footer id="app-footer" style="padding:14px 24px;margin-top:8px;border-top:1px solid var(--line);text-align:center;font-size:12px;color:#607089;line-height:1.6">
-      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le lundi 02 novembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
+      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le vendredi 13 novembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
     </footer>
   </main>
   <!-- Bouton flottant universel : Demande d'autorisation d'absence (tous les services) -->
@@ -5396,7 +5514,7 @@ const MODULES = {
 
   /* ===== Paramètres (création de services dans le système) ===== */
   'corbeille':            { title:'Corbeille', sub:'Restaurer ou supprimer définitivement les éléments supprimés', render: renderCorbeille },
-  'parametres':           { title:'Paramètres', sub:'Signature, cachet, logo, sauvegarde · « Services du système » réservé au Grand Administrateur', render: renderParametres },
+  'parametres':           { title:'Paramètres', sub:'Signature, cachet, logo, sauvegarde', render: renderParametres },
 };
 
 function navigate(mod) {
@@ -6163,9 +6281,9 @@ function dashScopedData() {
 function renderDashboard() {
   const u = state.user;
   const d = dashScopedData();
-  let totalEleves = d.effectifs.reduce((a,b)=>a+(b.total||0), 0) || (typeof window.ieppOfficialEcoles==='function'?window.ieppOfficialEcoles(d.ecoles||[]):(d.ecoles||[])).reduce((a,b)=>a+(Number(b.effectif)||0),0) || d.eleves.length;
-  let garcons = d.effectifs.reduce((a,b)=>a+(b.garcons||0), 0) || d.eleves.filter(e=>e.sexe==='M').length;
-  let filles  = d.effectifs.reduce((a,b)=>a+(b.filles ||0), 0) || d.eleves.filter(e=>e.sexe==='F').length;
+  let totalEleves = (typeof window.ieppEffRows==='function'?window.ieppEffRows(d.effectifs):d.effectifs).reduce((a,b)=>a+(b.total||0), 0) || (typeof window.ieppOfficialEcoles==='function'?window.ieppOfficialEcoles(d.ecoles||[]):(d.ecoles||[])).reduce((a,b)=>a+(Number(b.effectif)||0),0) || d.eleves.length;
+  let garcons = (typeof window.ieppEffRows==='function'?window.ieppEffRows(d.effectifs):d.effectifs).reduce((a,b)=>a+(b.garcons||0), 0) || d.eleves.filter(e=>e.sexe==='M').length;
+  let filles  = (typeof window.ieppEffRows==='function'?window.ieppEffRows(d.effectifs):d.effectifs).reduce((a,b)=>a+(b.filles ||0), 0) || d.eleves.filter(e=>e.sexe==='F').length;
   let totalEcoles = d.ecoles.length;
   if (typeof window.ieppDashNums === 'function' && !['instituteur','directeur'].includes(u.role)) { try { const _n = window.ieppDashNums(d); totalEleves = _n.totalEleves; garcons = _n.garcons; filles = _n.filles; totalEcoles = _n.totalEcoles; } catch(e){} }
   const totalPersonnel = d.personnel.length;
@@ -6308,28 +6426,7 @@ function pariteFG() {
 }
 
 /* ---------- ÉCOLES ---------- */
-function renderEcoles() {
-  const canCreate = ['inspecteur','correspondant'].includes(state.user.role);
-  setContent(`
-    <div class="toolbar">
-      <div class="search-input"><input id="ec-search" placeholder="Rechercher une école..." oninput="filterEcoles()"></div>
-      <button class="btn" style="background:#2563EB;color:#fff;border:none;font-size:12px;padding:6px 12px;border-radius:6px;cursor:pointer" onclick="rapportIAModalOpen('ecoles')">✨ Rapport IA</button>
-      ${canCreate ? `<button class="btn btn-orange" onclick="ecoleForm()">+ Nouvelle école</button>` : ''}
-    </div>
-    <div class="card" style="padding:0">
-      <div class="table-wrap" style="border:none">
-        <table>
-          <thead><tr>
-            <th>Code</th><th>Nom</th><th>Commune</th><th>Directeur</th>
-            <th style="text-align:right">Effectif</th><th style="text-align:center">Classes</th><th>Statut</th><th></th>
-          </tr></thead>
-          <tbody id="ec-body"></tbody>
-        </table>
-      </div>
-    </div>
-  `);
-  renderEcolesBody();
-}
+/* [stabilité] doublon inatteignable retiré : renderEcoles (la version définitive est déclarée plus bas) */
 function renderEcolesBody() {
   const q = (document.getElementById('ec-search')?.value || '').toLowerCase();
   const list = state.ecoles.filter(e =>
@@ -9093,42 +9190,11 @@ function cm2Eleves() {
   }
   return list;
 }
-function cm2MoyAnnuelle(e){
-  const vals = ['compo1','compo2','blanc1','blanc2'].map(k=>parseFloat(e[k])).filter(v=>!isNaN(v));
-  return vals.length ? Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*100)/100 : null;
-}
-function cm2StatutFinal(e){
-  const f = parseFloat(e.examen6e);
-  if (isNaN(f)) return 'Non évalué';
-  return f >= 10 ? 'Admis' : 'Non admis';
-}
-function renderExamens() {
-  setContent(`
-    <div class="hero" style="background:linear-gradient(135deg,var(--blue) 0%,var(--blue-deep) 100%)">
-      <h3>🎓 Examens & Concours</h3>
-      <p>Synthèse des centres, gestion des classes de CM2 de toute la circonscription, effectifs et candidats à l'Entrée en 6ème.</p>
-    </div>
-    <div class="tabs">
-      <div class="tab ${examTab==='synthese'?'active':''}" onclick="examGo('synthese')">📊 Synthèse</div>
-      <div class="tab ${examTab==='cm2'?'active':''}" onclick="examGo('cm2')">📝 Classes CM2 <span class="badge badge-blue">${cm2Eleves().length}</span></div>
-      <div class="tab ${examTab==='eff'?'active':''}" onclick="examGo('eff')">👥 Effectifs CM2</div>
-      <div class="tab ${examTab==='cand'?'active':''}" onclick="examGo('cand')">🎯 Candidats Entrée en 6ème</div>
-      <div class="tab ${examTab==='rapportia'?'active':''}" onclick="examGo('rapportia')">✨ Rapport IA</div>
-    </div>
-    <div id="exam-pane"></div>
-  `);
-  examRenderPane();
-  attachReportButton(reportExamens);
-}
-function examGo(t){ examTab=t; document.querySelectorAll('#content .tabs .tab').forEach((el,i)=>el.classList.toggle('active', ['synthese','cm2','eff','cand','rapportia'][i]===t)); examRenderPane(); }
-function examRenderPane() {
-  const pane = document.getElementById('exam-pane'); if(!pane) return;
-  if (examTab==='synthese') pane.innerHTML = examSyntheseHtml();
-  else if (examTab==='cm2') pane.innerHTML = examCM2Html();
-  else if (examTab==='eff') pane.innerHTML = examEffectifsHtml();
-  else if (examTab==='cand') pane.innerHTML = examCandidatsHtml();
-  else if (examTab==='rapportia') pane.innerHTML = rapportIAPageHtml('examens');
-}
+/* [stabilité] doublon inatteignable retiré : cm2MoyAnnuelle (la version définitive est déclarée plus bas) */
+/* [stabilité] doublon inatteignable retiré : cm2StatutFinal (la version définitive est déclarée plus bas) */
+/* [stabilité] doublon inatteignable retiré : renderExamens (la version définitive est déclarée plus bas) */
+/* [stabilité] doublon inatteignable retiré : examGo (la version définitive est déclarée plus bas) */
+/* [stabilité] doublon inatteignable retiré : examRenderPane (la version définitive est déclarée plus bas) */
 
 /* ===== Matrice d'action CPI/CPPP ===== */
 function cpiMatriceHtml() {
@@ -9414,49 +9480,7 @@ function examCenterDelete(id) {
 }
 
 /* ===== Onglet Classes CM2 (liste + notes inline) ===== */
-function examCM2Html() {
-  const canEdit = examCanManage();
-  const list = cm2Eleves();
-  const rows = list.length ? list.map(e=>{
-    const moy = cm2MoyAnnuelle(e); const f = parseFloat(e.examen6e);
-    return `<tr>
-      <td><span class="badge badge-grey">${escapeHtml(e.matricule||'—')}</span></td>
-      <td class="fw-7">${escapeHtml(e.nom)} ${escapeHtml(e.prenoms)}</td>
-      <td style="text-align:center"><span class="badge ${e.sexe==='F'?'badge-pink':'badge-blue'}" style="${e.sexe==='F'?'background:#FFE0EB;color:#A11A4D':''}">${e.sexe}</span></td>
-      <td class="text-sm">${escapeHtml(e.ecole||'')}</td>
-      <td style="text-align:center"><input style="width:60px;text-align:center" type="number" step="0.25" min="0" max="20" value="${e.compo1!=null?e.compo1:''}" onchange="cm2SaveGrade('${e.id}','compo1',this.value)" ${canEdit?'':'disabled'}></td>
-      <td style="text-align:center"><input style="width:60px;text-align:center" type="number" step="0.25" min="0" max="20" value="${e.compo2!=null?e.compo2:''}" onchange="cm2SaveGrade('${e.id}','compo2',this.value)" ${canEdit?'':'disabled'}></td>
-      <td style="text-align:center"><input style="width:60px;text-align:center" type="number" step="0.25" min="0" max="20" value="${e.blanc1!=null?e.blanc1:''}" onchange="cm2SaveGrade('${e.id}','blanc1',this.value)" ${canEdit?'':'disabled'}></td>
-      <td style="text-align:center"><input style="width:60px;text-align:center" type="number" step="0.25" min="0" max="20" value="${e.blanc2!=null?e.blanc2:''}" onchange="cm2SaveGrade('${e.id}','blanc2',this.value)" ${canEdit?'':'disabled'}></td>
-      <td style="text-align:center"><input style="width:60px;text-align:center;background:#FFF9E6" type="number" step="0.25" min="0" max="20" value="${e.examen6e!=null?e.examen6e:''}" onchange="cm2SaveGrade('${e.id}','examen6e',this.value)" ${canEdit?'':'disabled'}></td>
-      <td style="text-align:center" class="fw-7">${moy!=null?moy:'—'}</td>
-      <td style="text-align:center"><span class="badge badge-${cm2StatutFinal(e)==='Admis'?'green':cm2StatutFinal(e)==='Non admis'?'red':'grey'}">${cm2StatutFinal(e)}</span></td>
-      ${canEdit?`<td class="actions-cell">
-        <button class="icon-btn" onclick="cm2EditEleve('${e.id}')" title="Modifier identité">✏️</button>
-        <button class="icon-btn danger" onclick="cm2DeleteEleve('${e.id}')" title="Supprimer">🗑️</button>
-      </td>`:''}
-    </tr>`;
-  }).join('') : `<tr><td colspan="${canEdit?12:11}" class="table-empty">Aucun élève CM2 — ajoutez des élèves ou importez une liste Excel</td></tr>`;
-  return `
-    <div class="toolbar">
-      <span class="text-sm text-muted">Saisissez les notes directement dans le tableau (sur 20). La moyenne annuelle est calculée automatiquement.</span>
-      <div style="flex:1"></div>
-      <button class="btn btn-ghost" onclick="document.getElementById('cm2-import').click()">📥 Importer Excel</button>
-      <input type="file" id="cm2-import" accept=".xlsx,.xls,.csv" style="display:none" onchange="cm2Import(event)">
-      <button class="btn btn-green" onclick="cm2Export()">📊 Export Excel</button>
-      ${canEdit?`<button class="btn btn-orange" onclick="cm2AddEleve()">+ Élève CM2</button>`:''}
-    </div>
-    <div class="card" style="padding:0;overflow:auto"><table style="min-width:1100px">
-      <thead><tr>
-        <th>Matricule</th><th>Nom & prénoms</th><th>Sexe</th><th>École</th>
-        <th style="text-align:center">Compo 1</th><th style="text-align:center">Compo 2</th>
-        <th style="text-align:center">Blanc 1</th><th style="text-align:center">Blanc 2</th>
-        <th style="text-align:center;background:#FFF9E6">Entrée 6ème</th>
-        <th style="text-align:center">Moyenne</th><th>Statut</th>${canEdit?'<th style="width:80px"></th>':''}
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>`;
-}
+/* [stabilité] doublon inatteignable retiré : examCM2Html (la version définitive est déclarée plus bas) */
 function cm2SaveGrade(id, field, value) {
   const e = state.elevesFichier.find(x=>x.id===id); if (!e) return;
   const v = parseFloat(value);
@@ -9502,49 +9526,8 @@ function cm2DeleteEleve(id) {
   state.elevesFichier = state.elevesFichier.filter(x=>x.id!==id);
   save('elevesFichier', state.elevesFichier); toast('Élève envoyé à la corbeille','success'); examRenderPane();
 }
-function cm2Import(ev) {
-  importRowsFromFile(ev, rows => {
-    let added=0, updated=0;
-    const norm = h => h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
-    rows.forEach(raw=>{
-      const g = keys => { const k = Object.keys(raw).find(h => keys.some(x=>norm(h).includes(x))); return k?String(raw[k]).trim():''; };
-      const matricule = g(['matricule']);
-      const nom = g(['nom']).toUpperCase();
-      const prenoms = g(['prenom','prenoms']);
-      if (!nom && !prenoms && !matricule) return;
-      // Try to find existing by matricule
-      let e = matricule ? state.elevesFichier.find(x=>x.matricule===matricule) : null;
-      if (!e) {
-        e = { id:'e_'+uid(),
-          matricule: matricule || `${(state.activeIepp||'iepp').toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,8)}-2026-${String((state.elevesFichier||[]).length+added+1).padStart(5,'0')}`,
-          nom, prenoms, sexe:g(['sexe','genre'])||'M', dateN:g(['datenaiss','dateN','date']), lieuN:g(['lieu']),
-          niveau:'CM2', ecole:g(['ecole'])||'', pere:'', mere:'', tel:'', extrait:'NON', photo:'' };
-        state.elevesFichier.push(e); added++;
-      } else { updated++; e.niveau = 'CM2'; if(nom) e.nom=nom; if(prenoms) e.prenoms=prenoms; }
-      ['compo1','compo2','blanc1','blanc2','examen6e'].forEach(field=>{
-        const k = field==='examen6e' ? ['examen6','entree6','final'] : [field];
-        const v = parseFloat(g(k));
-        if (!isNaN(v) && v>=0 && v<=20) e[field] = v;
-      });
-    });
-    save('elevesFichier', state.elevesFichier);
-    toast(`${added} ajout(s), ${updated} mise(s) à jour`,'success');
-    logAction('cm2-import', `Import CM2 : ${added} ajouts, ${updated} mises à jour`);
-    examRenderPane();
-  });
-}
-function cm2Export() {
-  const list = cm2Eleves();
-  if (!list.length) { toast('Aucun élève CM2 à exporter','error'); return; }
-  const rows = list.map(e=>({
-    Matricule:e.matricule, Nom:e.nom, Prenoms:e.prenoms, Sexe:e.sexe, 'Date naissance':e.dateN||'',
-    'Lieu naissance':e.lieuN||'', École:e.ecole, 'Compo 1':e.compo1!=null?e.compo1:'',
-    'Compo 2':e.compo2!=null?e.compo2:'', 'Examen blanc 1':e.blanc1!=null?e.blanc1:'',
-    'Examen blanc 2':e.blanc2!=null?e.blanc2:'', 'Entrée en 6ème':e.examen6e!=null?e.examen6e:'',
-    'Moyenne annuelle':cm2MoyAnnuelle(e)||'', Statut:cm2StatutFinal(e)
-  }));
-  exportRowsToExcel(rows, `cm2_${(state.activeIepp||'iepp').toLowerCase().replace(/\W+/g,'_')}`, 'Classes CM2');
-}
+/* [stabilité] doublon inatteignable retiré : cm2Import (la version définitive est déclarée plus bas) */
+/* [stabilité] doublon inatteignable retiré : cm2Export (la version définitive est déclarée plus bas) */
 
 /* ===== Onglet Effectifs CM2 (par école) ===== */
 function examEffectifsHtml() {
@@ -9585,16 +9568,7 @@ function examEffectifsHtml() {
       </tbody>
     </table></div></div>`;
 }
-function cm2EffectifsExport() {
-  const list = cm2Eleves();
-  const byEcole = {};
-  list.forEach(e=>{ const k=e.ecole||'(Non affecté)'; if(!byEcole[k]) byEcole[k]={École:k,Garçons:0,Filles:0,Total:0,Évalués:0,Admis:0};
-    if (e.sexe==='M') byEcole[k].Garçons++; else if (e.sexe==='F') byEcole[k].Filles++; byEcole[k].Total++;
-    if (e.examen6e!=null) { byEcole[k].Évalués++; if (parseFloat(e.examen6e)>=10) byEcole[k].Admis++; } });
-  const rows = Object.values(byEcole);
-  if (!rows.length) { toast('Aucun effectif CM2','error'); return; }
-  exportRowsToExcel(rows, 'effectifs_cm2_'+(state.activeIepp||'iepp').toLowerCase().replace(/\W+/g,'_'), 'Effectifs CM2');
-}
+/* [stabilité] doublon inatteignable retiré : cm2EffectifsExport (la version définitive est déclarée plus bas) */
 
 /* ===== Onglet Candidats Entrée en 6ème ===== */
 function examCandidatsHtml() {
@@ -20429,19 +20403,6 @@ function renderParametres() {
       </div>
     </div>
 
-    ${paramCanManage() ? `
-    <div class="hero" style="background:linear-gradient(135deg,#5B1F94 0%,#2E0E54 100%)">
-      <h3>⚙️ <em>Paramètres</em> — Services du système</h3>
-      <p>Créez de nouveaux services dotés des mêmes fonctionnalités que les services existants : matrice d'activités et activités permanentes, avec ajout, modification, suppression, import/export Excel et impression. Les services créés apparaissent automatiquement dans le menu « Services de l'IEPP ».</p>
-    </div>
-
-    <div class="stat-grid" style="margin-bottom:16px">
-      <div class="stat s-purple"><div class="stat-label">Services au total</div><div class="stat-value">${BUILTIN_SVC_KEYS.length + customCount}</div></div>
-      <div class="stat s-green"><div class="stat-label">Services intégrés</div><div class="stat-value">${BUILTIN_SVC_KEYS.length}</div></div>
-      <div class="stat s-orange"><div class="stat-label">Services personnalisés</div><div class="stat-value">${customCount}</div></div>
-    </div>
-
-    ` : ''}
     ${ieppManagerCard()}
     ${(typeof iepForeignCard==='function') ? iepForeignCard() : ''}
 
@@ -20457,26 +20418,6 @@ function renderParametres() {
       </div>
     </div>
 
-    ${paramCanManage() ? `
-    <h3 style="font-size:15px;margin:4px 0 8px">🧩 Services du système</h3>
-    <div class="toolbar">
-      <div style="flex:1"></div>
-      <button class="btn btn-orange" onclick="serviceForm()">+ Créer un service</button>
-    </div>
-
-    <div class="card" style="padding:0">
-      <div class="table-wrap" style="border:none">
-        <table>
-          <thead><tr><th style="width:48px">Icône</th><th>Service</th><th>Type</th><th>Colonnes de la matrice</th><th style="text-align:center">Activités</th><th style="width:120px"></th></tr></thead>
-          <tbody>
-            ${builtinRows.join('')}
-            ${customRows.join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <p class="text-xs text-muted" style="margin-top:10px">Les services intégrés (Secrétariat, Cantine, SMOSS, Bibliothèque) ne peuvent pas être supprimés. Les services personnalisés sont entièrement modifiables et supprimables.</p>
-    ` : ''}
   `);
 }
 function svcParamRow(key, isCustom) {
@@ -22614,15 +22555,7 @@ function eleveTransferSave(id) {
   closeModal();
   renderElevesBody();
 }
-function eleveDelete(id) {
-  if (!confirm('Supprimer définitivement cet élève du fichier ?')) return;
-  const e = state.elevesFichier.find(x=>x.id===id);
-  state.elevesFichier = state.elevesFichier.filter(x=>x.id!==id);
-  save('elevesFichier', state.elevesFichier);
-  logAction('delete-eleve', `Suppression : ${e.nom} ${e.prenoms}`);
-  toast('Élève supprimé','success');
-  renderElevesBody();
-}
+/* [stabilité] doublon inatteignable retiré : eleveDelete (la version définitive est déclarée plus bas) */
 function exportElevesCSV() {
   let csv = 'Matricule;Nom;Prenoms;Sexe;DateN;LieuN;Ecole;Niveau;Pere;Mere;Telephone;Extrait\n';
   state.elevesFichier.forEach(e => {
@@ -30405,28 +30338,10 @@ window.addEventListener('hashchange', function(){ try { if (typeof ficheCheckHas
 
 
 /* Fonction générique pour supprimer avec confirmation */
-function deleteRowWithConfirm(fnName, id) {
-  if(!confirm('Supprimer ?')) return;
-  const fn = window[fnName];
-  if(typeof fn === 'function') {
-    fn(id);
-    setTimeout(() => location.reload(), 300);
-  }
-}
+/* [stabilité] doublon inatteignable retiré : deleteRowWithConfirm (la version définitive est déclarée plus bas) */
 
 /* Réinitialiser toutes les données Vie Scolaire */
-function vieResetAllData() {
-  if(!confirm('Réinitialiser toutes les données Vie Scolaire ?')) return;
-  ['vieActivites','viePlanification','vieClubs','vieVisites','vieDocuments','vieSettings'].forEach(k => {
-    const fnName = 'default'+k.charAt(0).toUpperCase()+k.slice(1);
-    if(window[fnName]) {
-      state[k] = window[fnName]();
-      save(k, state[k]);
-    }
-  });
-  if(typeof vieGo === 'function') vieGo('dashboard');
-  toast('Données réinitialisées','success');
-}
+/* [stabilité] doublon inatteignable retiré : vieResetAllData (la version définitive est déclarée plus bas) */
 
 </script>
 <button id="btn-install-pwa" style="display:none;background:#e8730c;color:#fff;border:none;border-radius:999px;padding:8px 14px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 12px rgba(232,115,12,.35);cursor:pointer;white-space:nowrap;align-items:center;gap:5px">📲 Installer</button>
@@ -30531,7 +30446,7 @@ function vieResetAllData() {
     if(!card || document.getElementById('login-contact')) return;
     var c=document.createElement('div'); c.id='login-contact';
     c.style.cssText='margin-top:14px;padding-top:12px;border-top:1px solid #E5E7EB;text-align:center;font-size:11.5px;line-height:1.7;color:#6b7280';
-    c.innerHTML=(window.__linkifyContacts||function(x){return x;})('\u00A9 EPLUS 2026 - Tous droits r\u00e9serv\u00e9s | Derni\u00e8re mise \u00e0 jour le lundi 02 novembre 2026 | Conception et design DIOM-2YA \u2014 contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com');
+    c.innerHTML=(window.__linkifyContacts||function(x){return x;})('\u00A9 EPLUS 2026 - Tous droits r\u00e9serv\u00e9s | Derni\u00e8re mise \u00e0 jour le vendredi 13 novembre 2026 | Conception et design DIOM-2YA \u2014 contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com');
     card.appendChild(c);
   }
   function addLoginExtras(){ try{ addBtn(); }catch(e){} try{ addContact(); }catch(e){} }
@@ -32135,7 +32050,7 @@ window.caBackupImport = function(ev){
 };
 
 /* 9. PARAMÈTRES & MAINTENANCE */
-var CA_DEFAULT_FOOTER = '© EPLUS 2026 - Tous droits réservés  |  Dernière mise à jour le lundi 02 novembre 2026  |  Conception et design DIOM-2YA — contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com';
+var CA_DEFAULT_FOOTER = '© EPLUS 2026 - Tous droits réservés  |  Dernière mise à jour le vendredi 13 novembre 2026  |  Conception et design DIOM-2YA — contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com';
 function caMeta(){
   if(!state.platformMeta){
     var saved=null; try{ saved=load('platformMeta', null); }catch(e){}
@@ -32153,7 +32068,7 @@ function caMeta(){
   if(!m.reference) m.reference = 'CDC-IEPP-2026-001';
   if(!m.footer)    m.footer    = CA_DEFAULT_FOOTER;
   if(/10 septembre 2026/.test(m.footer) && /DIOM-2YA/.test(m.footer)){ m.footer = CA_DEFAULT_FOOTER; _verMig = true; }
-  if(/DIOM-2YA/.test(m.footer) && /Dernière mise à jour le [^|]*?\d{4}/.test(m.footer) && m.footer.indexOf('lundi 02 novembre 2026')<0){ m.footer = m.footer.replace(/Dernière mise à jour le [^|]*?\d{4}/, 'Dernière mise à jour le lundi 02 novembre 2026'); _verMig = true; }
+  if(/DIOM-2YA/.test(m.footer) && /Dernière mise à jour le [^|]*?\d{4}/.test(m.footer) && m.footer.indexOf('vendredi 13 novembre 2026')<0){ m.footer = m.footer.replace(/Dernière mise à jour le [^|]*?\d{4}/, 'Dernière mise à jour le vendredi 13 novembre 2026'); _verMig = true; }
   if(_verMig){ try{ save('platformMeta', m); }catch(e){} }
   return m;
 }
@@ -32190,7 +32105,6 @@ function caParams(){
       '<button class="btn btn-ghost" onclick="caGo(\'cloud\')">☁️ État de la synchronisation</button>'+
       '<button class="btn btn-ghost" onclick="caGo(\'audit\')">📜 Journal d\'audit</button>'+
       '<button class="btn btn-ghost" onclick="navigate(\'corbeille\')">🗑️ Corbeille (restauration)</button>'+
-      '<button class="btn btn-ghost" onclick="navigate(\'parametres\')">🧩 Services du système</button>'+
       '<button class="btn btn-ghost danger" onclick="if(typeof openResetCirconscription===\'function\')openResetCirconscription()">♻️ Réinitialiser les données</button>'+
     '</div>'+
     '<div class="text-xs text-muted" style="margin-top:10px">Version plateforme : <strong>Plateforme IEPP v'+escapeHtml(m.version)+'</strong> · MENAET · '+escapeHtml(an)+'</div>');
@@ -46914,7 +46828,7 @@ try{
    ================================================================== */
 (function(){
   'use strict';
-  var BUILD_DATE_TXT = 'lundi 02 novembre 2026';
+  var BUILD_DATE_TXT = 'vendredi 13 novembre 2026';
   var ARMOIRIES = 'data:image/jpeg;base64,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';
   function pad(n){ return n<10?'0'+n:''+n; }
   function ok(img){ return img && img.complete && img.naturalWidth>0; }
@@ -48355,7 +48269,7 @@ try{
         +'<b>Chiffres officiels de la plateforme :</b> '+fr(c.ecoles)+' école(s) · '+fr(c.eleves)+' élève(s)'
         +(c.g||c.f?' ('+fr(c.g)+' garçons · '+fr(c.f)+' filles)':'')
         +' — <span style="color:#555">identiques au tableau de bord et aux statistiques.</span>'
-        +(diff?'<div style="margin-top:4px;color:#B45309">'+fr(c.fiches.length)+' fiches sont enregistrées dans cette liste : <b>'+fr(c.enTrop)+'</b> sont des doublons ou des fiches créées automatiquement (repérées « doublon / auto » ci-dessous). Elles ne sont jamais supprimées automatiquement : traitez-les à la main dans « Traitement des doublons ».</div>':'')
+        +(diff?'<div style="margin-top:4px;color:#B45309">'+fr(c.fiches.length)+' fiches d\'écoles sont enregistrées : <b>'+fr(c.enTrop)+'</b> sont des doublons ou des fiches créées automatiquement (repérées « doublon / auto » dans le menu Écoles). Elles ne sont jamais supprimées automatiquement : traitez-les à la main depuis cette page.</div>':'')
         +'</div>';
     }
     function decorate(){
@@ -48365,7 +48279,7 @@ try{
         if(typeof ecoleTab!=='undefined' && ecoleTab!=='liste') return;
         var tab=document.querySelector('#content .tabs .tab .badge'); if(tab) tab.textContent=String(c.ecoles);
         var old=document.getElementById('iepp-chiffres-banner'); if(old) old.remove();
-        pane.insertAdjacentHTML('afterbegin',banner(c));
+        /* le bandeau « Chiffres officiels » est désormais affiché dans « Traitement des doublons » */
         document.querySelectorAll('#ec-body tr').forEach(function(tr){
           var b=tr.querySelector('button[onclick^="ecoleView("]'); if(!b) return;
           var m=/ecoleView\('([^']*)'\)/.exec(b.getAttribute('onclick')||''); if(!m) return;
@@ -48378,6 +48292,25 @@ try{
       var f=window[n]; if(typeof f!=='function'||f.__chif) return;
       var w=function(){ var r=f.apply(this,arguments); try{ setTimeout(decorate,0); }catch(e){} return r; }; w.__chif=true; window[n]=w;
     });
+    /* bandeau « Chiffres officiels » dans le menu « Traitement des doublons » (sous l'en-tête de la page) */
+    var __bnPend=false;
+    function placeBanner(){
+      __bnPend=false;
+      try{
+        var ct=document.getElementById('content'); if(!ct) return;
+        var hero=ct.querySelector('.hero h3'); var ok=hero && /Traitement des doublons/.test(hero.textContent||'');
+        var old=document.getElementById('iepp-chiffres-banner');
+        if(!ok){ if(old) old.remove(); return; }
+        var html=banner(compute());
+        if(old){ if(old.__sig===html) return; old.remove(); }
+        hero.closest('.hero').insertAdjacentHTML('afterend',html);
+        var nb=document.getElementById('iepp-chiffres-banner'); if(nb){ nb.__sig=html; nb.style.margin='12px 0'; }
+      }catch(e){ console.warn('[chiffres-doublons]',e); }
+    }
+    try{
+      var ctn=document.getElementById('content');
+      if(ctn){ new MutationObserver(function(){ if(__bnPend) return; __bnPend=true; (window.requestAnimationFrame||setTimeout)(placeBanner); }).observe(ctn,{childList:true}); }
+    }catch(e){}
     var eh=window.ecEffHtml;
     if(typeof eh==='function' && !eh.__chif){
       window.ecEffHtml=function(){
@@ -48394,5 +48327,327 @@ try{
   }catch(e){ console.warn('[chiffres-uniques]',e); }
 })();
 </script>
+<script id="iepp-coherence-auto">
+/* ==================================================================
+   COHÉRENCE & RÉCONCILIATION AUTOMATIQUE (module ajouté — rien d'existant n'est supprimé)
+   Inspiré de la plateforme Perroquet : une seule vérité partagée, mise à jour en continu.
+   1) ANALYSE INTELLIGENTE (par l'application) : regroupe les doublons d'écoles, d'effectifs, d'élèves,
+      d'agents et de comptes par clés canoniques (accents, casse, ponctuation, chiffres romains, code,
+      matricule) et ne retient, pour chaque groupe, que la version la PLUS RÉCENTE
+      (date _upd / maj ; à égalité : fiche la plus complète ; puis identifiant : règle identique partout).
+   2) CHIFFRES UNIQUES : écoles, élèves (G/F), agents, utilisateurs sont calculés par ces mêmes règles
+      sur tous les appareils et navigateurs → mêmes statistiques et mêmes tableaux de bord.
+   3) SYNCHRONISATION AUTOMATIQUE : fusion local + cloud (déjà éprouvée : par enregistrement, plus récent
+      gagne, suppressions suivies) lancée à l'ouverture, au retour du réseau, au retour sur l'onglet,
+      après chaque saisie, et dès qu'un autre appareil a envoyé des données (sonde légère).
+   4) EMPREINTE de contrôle (pastille en bas à gauche) : deux appareils qui affichent la même empreinte
+      ont exactement les mêmes chiffres.
+   ================================================================== */
+(function(){
+  'use strict';
+  if (window.IeppCoherence) return;
+
+  function S(){ return window.state || {}; }
+  function norm(s){ return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,''); }
+  function num(x){ var n=Number(x); return isFinite(n)?n:0; }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function toastM(m,t){ try{ if(typeof toast==='function') toast(m,t||'info'); }catch(e){} }
+
+  /* ---------- date de dernière modification d'un enregistrement ---------- */
+  var TS_FIELDS = ['_upd','updatedAt','updated_at','maj','dateMaj','modifieLe','modifie_le','createdAt','created_at'];
+  function ts(r){
+    if (!r || typeof r !== 'object') return 0;
+    var t = 0;
+    TS_FIELDS.forEach(function(k){
+      var v = r[k]; if (v == null || v === '') return;
+      var n = (typeof v === 'number') ? v : (/^\d{12,}$/.test(String(v)) ? Number(v) : Date.parse(v));
+      if (isFinite(n) && n > t) t = n;
+    });
+    return t;
+  }
+  function filled(r){
+    var c = 0;
+    for (var k in r){ if (!Object.prototype.hasOwnProperty.call(r,k) || k.charAt(0)==='_') continue; var v=r[k]; if (v!=null && v!=='' && !(Array.isArray(v)&&!v.length)) c++; }
+    return c;
+  }
+  /* a l'emporte sur b ? plus récent → plus complet → identifiant (ordre fixe, identique sur tous les appareils) */
+  function better(a, b){
+    var ta=ts(a), tb=ts(b); if (ta!==tb) return ta>tb;
+    var fa=filled(a), fb=filled(b); if (fa!==fb) return fa>fb;
+    return String(a.id==null?'':a.id) < String(b.id==null?'':b.id);
+  }
+  function pickBest(arr){ return arr.reduce(function(w,x){ return better(x,w)?x:w; }); }
+
+  /* regroupe par clé ; renvoie { list (un gagnant par clé, ordre stable), groups (doublons) } */
+  function dedupeBy(list, keyFn){
+    var map = {}, order = [];
+    (list||[]).forEach(function(r, i){
+      if (!r || typeof r !== 'object') return;
+      var k = keyFn(r); if (k==null || k==='') k = '#' + (r.id!=null ? r.id : 'i'+i);
+      if (!map[k]){ map[k] = []; order.push(k); }
+      map[k].push(r);
+    });
+    order.sort();
+    var out = [], groups = [];
+    order.forEach(function(k){ var g = map[k], w = pickBest(g); out.push(w); if (g.length > 1) groups.push({ key:k, kept:w, all:g }); });
+    return { list: out, groups: groups };
+  }
+
+  /* ---------- règles canoniques ---------- */
+  function matOk(m){ m = String(m==null?'':m).replace(/\s+/g,'').toUpperCase(); if (!m) return ''; try{ if (typeof window.matVide==='function' && window.matVide(m)) return ''; }catch(e){} return m; }
+
+  function effKey(r){ return [norm(r.ecole), norm(r.niveau||r.cours||r.classe), norm(r.classe||r.groupe||r.section||''), norm(r.annee||r.periode||'')].join('|'); }
+  function effRows(list){ return dedupeBy(list, effKey).list; }
+  function effAnalyse(list){ return dedupeBy(list, effKey); }
+
+  function ecolesAnalyse(list){
+    var ec = (list||[]).filter(function(e){ return e && e.nom; });
+    var off = ec.filter(function(e){ return !e._auto; }), base = off.length ? off : ec;
+    var groups;
+    if (typeof window.ieppGroupEcoles === 'function'){ try{ groups = window.ieppGroupEcoles(base); }catch(e){ groups = null; } }
+    if (!groups){ var m={}; base.forEach(function(e){ var k=(typeof window.ieppCanonEcole==='function')?window.ieppCanonEcole(e.nom):norm(e.nom); (m[k]=m[k]||[]).push(e); }); groups = Object.keys(m).map(function(k){return m[k];}); }
+    var res = groups.map(function(g){ return { kept: pickBest(g), all: g }; });
+    res.sort(function(a,b){ var x=norm(a.kept.nom), y=norm(b.kept.nom); return x<y?-1:x>y?1:0; });
+    return { list: res.map(function(g){return g.kept;}), groups: res.filter(function(g){return g.all.length>1;}) };
+  }
+  function officialEcoles(list){ return ecolesAnalyse(list).list; }
+
+  function persKey(p){ var m=matOk(p.matricule); var k = m ? ('m:'+m) : ('n:'+norm(p.nom)+'|'+norm(p.ecole)); if (!norm(p.nom) && !m) k = 'id:'+p.id; return k; }
+  function personnelAnalyse(list){ return dedupeBy(list, persKey); }
+  function uniquePersonnel(list){ return personnelAnalyse(list).list; }
+
+  function eleveKey(e){
+    var m = matOk(e.matricule); if (m) return 'm:'+m;
+    var nom = norm(e.nom), pre = norm(e.prenoms||e.prenom), dn = norm(e.ddn||e.naissance||e.dateNaissance||e.date_naissance||'');
+    if (!nom && !pre) return 'id:'+e.id;
+    return 'n:'+nom+'|'+pre+'|'+dn+'|'+norm(e.ecole||e.ecoleId||'');
+  }
+  function elevesAnalyse(list){ return dedupeBy(list, eleveKey); }
+  function uniqueEleves(list){ return elevesAnalyse(list).list; }
+
+  function usersAnalyse(list){ return dedupeBy(list, function(u){ return String(u && u.username || '').trim().toLowerCase(); }); }
+  function uniqueUsers(list){ return usersAnalyse(list).list; }
+
+  function sexeOf(x){ var v=String(x==null?'':x).trim().toUpperCase(); if(v==='M'||v==='H'||v==='G'||v.indexOf('MASC')===0||v.indexOf('GAR')===0) return 'M'; if(v==='F'||v.indexOf('FEM')===0||v.indexOf('FIL')===0) return 'F'; return ''; }
+  function rowTotal(r){ var g=num(r.garcons), f=num(r.filles); return (g||f)?(g+f):num(r.total); }
+  function nums(effectifs, eleves, ecoles){
+    var rows = effRows(effectifs), g=0, f=0, t=0;
+    rows.forEach(function(r){ g+=num(r.garcons); f+=num(r.filles); t+=rowTotal(r); });
+    if (!(g+f)){
+      g=0; f=0; var nk=0;
+      uniqueEleves(eleves).forEach(function(e){ var x=sexeOf(e&&e.sexe); if(x==='M') g++; else if(x==='F') f++; else nk++; });
+      if (!(g+f)){ t = t || officialEcoles(ecoles||[]).reduce(function(a,b){return a+num(b.effectif);},0); return { total:t, g:0, f:0, source:'fiches' }; }
+      return { total:g+f+nk, g:g, f:f, nk:nk, source:'eleves' };
+    }
+    return { total:g+f, g:g, f:f, source:'effectifs' };
+  }
+
+  /* les points d'entrée déjà utilisés par le tableau de bord, les statistiques et la gestion des écoles
+     passent désormais par les règles ci-dessus */
+  window.ieppEffRows = effRows;
+  window.ieppOfficialEcoles = officialEcoles;
+  window.ieppUniquePersonnel = uniquePersonnel;
+  window.ieppStatNums = function(){ var st=S(); return nums(st.effectifs, st.elevesFichier, st.ecoles); };
+  window.ieppDashNums = function(d){ var n=nums(d.effectifs, d.eleves, d.ecoles); return { totalEleves:n.total, garcons:n.g, filles:n.f, totalEcoles:officialEcoles(d.ecoles).length }; };
+
+  /* ---------- chiffres + empreinte ---------- */
+  function counts(){
+    var st = S(), n = nums(st.effectifs, st.elevesFichier, st.ecoles);
+    return {
+      ecoles: officialEcoles(st.ecoles).length,
+      eleves: n.total, garcons: n.g||0, filles: n.f||0,
+      agents: uniquePersonnel(st.personnel).length,
+      utilisateurs: uniqueUsers(st.users).length,
+      lignesEffectifs: effRows(st.effectifs).length,
+      elevesNominatifs: uniqueEleves(st.elevesFichier).length
+    };
+  }
+  function hash(str){ var h=2166136261; for (var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return ('00000000'+(h>>>0).toString(16)).slice(-8).toUpperCase(); }
+  function fingerprint(c){
+    c = c || counts();
+    return hash([c.ecoles,c.eleves,c.garcons,c.filles,c.agents,c.utilisateurs,c.lignesEffectifs,c.elevesNominatifs].join('|')).slice(0,6);
+  }
+
+  /* ---------- analyse intelligente (rapport) ---------- */
+  function lib(g, f){ try{ return String(f(g.kept)||'').slice(0,60); }catch(e){ return ''; } }
+  function analyse(){
+    var st = S(), items = [];
+    function add(label, brut, an, f){
+      items.push({ label:label, brut:brut, unique:an.list.length, doublons:brut-an.list.length,
+        exemples: an.groups.slice(0,5).map(function(g){ return { garde: lib(g,f), versions: g.all.length, date: ts(g.kept) }; }) });
+    }
+    var ecAll = (st.ecoles||[]).filter(function(e){return e&&e.nom;});
+    var ecAn = ecolesAnalyse(st.ecoles);
+    items.push({ label:'Écoles', brut:ecAll.length, unique:ecAn.list.length, doublons:ecAll.length-ecAn.list.length,
+      exemples: ecAn.groups.slice(0,5).map(function(g){ return { garde: String(g.kept.nom||'').slice(0,60), versions:g.all.length, date:ts(g.kept) }; }) });
+    add('Lignes d’effectifs', (st.effectifs||[]).length, effAnalyse(st.effectifs), function(r){ return (r.ecole||'')+' · '+(r.niveau||'')+' · '+(r.annee||''); });
+    add('Élèves (fichier nominatif)', (st.elevesFichier||[]).length, elevesAnalyse(st.elevesFichier), function(r){ return (r.nom||'')+' '+(r.prenoms||r.prenom||''); });
+    add('Agents / personnel', (st.personnel||[]).length, personnelAnalyse(st.personnel), function(r){ return (r.nom||'')+' '+(r.prenoms||r.prenom||''); });
+    add('Comptes utilisateurs', (st.users||[]).length, usersAnalyse(st.users), function(r){ return r.username||''; });
+    var c = counts();
+    return { at: Date.now(), items: items, counts: c, fp: fingerprint(c) };
+  }
+
+  /* ---------- synchronisation automatique ---------- */
+  var META = 'iepp_coh_meta';
+  function meta(){ try{ return JSON.parse(localStorage.getItem(META)||'{}')||{}; }catch(e){ return {}; } }
+  function setMeta(m){ try{ localStorage.setItem(META, JSON.stringify(m)); }catch(e){} }
+  var running = false, lastRunAt = 0, lastTyping = 0, lastSeen = 0, timer = null, gateUntil = 0, lastFp = null, status = 'idle';
+
+  document.addEventListener('input', function(){ lastTyping = Date.now(); }, true);
+
+  function logged(){ var s=S(); return !!(s && s.user); }
+  function isSA(){ var u=S().user; return !!(u && u.role==='superadmin'); }
+  function ready(){ return typeof window.__iepCloudReady === 'function' && window.__iepCloudReady(); }
+  function openGate(ms){ window.__IEPP_SYNC_ALLOWED = true; gateUntil = Math.max(gateUntil, Date.now()+ms); setTimeout(function(){ if (Date.now() >= gateUntil) window.__IEPP_SYNC_ALLOWED = false; }, ms+300); }
+
+  async function run(reason, force){
+    if (running || !logged()) return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false){ status='offline'; chip(); return false; }
+    if (!ready()){ schedule(3000, 'attente-cloud'); return false; }
+    if (!force && Date.now() - lastTyping < 4000){ schedule(5000, reason); return false; }
+    if (!force && Date.now() - lastRunAt < 15000){ schedule(15000 - (Date.now()-lastRunAt) + 500, reason); return false; }
+    running = true; status = 'sync'; chip();
+    var before = fingerprint();
+    var ok = true;
+    try{
+      openGate(15000);
+      if (typeof window.__cloudResyncScope === 'function') await window.__cloudResyncScope();
+      try{ if (window.IeppSyncCore && typeof IeppSyncCore.retryAll === 'function') await IeppSyncCore.retryAll(); }catch(e){}
+      openGate(10000);
+    }catch(e){ ok = false; console.warn('[coherence] synchro', e); }
+    running = false; lastRunAt = Date.now();
+    try{ await probe(true); }catch(e){}
+    var after = fingerprint();
+    var m = meta(); if (ok){ m.lastOk = Date.now(); m.reason = reason; } m.fp = after; setMeta(m);
+    status = ok ? 'ok' : 'error';
+    if (lastFp && lastFp !== after && reason !== 'login') toastM('Données mises à jour depuis vos autres appareils.', 'info');
+    lastFp = after;
+    chip(); if (panelOpen()) renderPanel();
+    return ok;
+  }
+  function schedule(ms, reason){ clearTimeout(timer); timer = setTimeout(function(){ run(reason||'planifie'); }, ms); }
+
+  /* sonde légère : une ligne du cloud est-elle plus récente que ce que cet appareil a vu ? */
+  async function probe(storeOnly){
+    if (!logged() || typeof window.__cloudRestFetch !== 'function' || typeof SUPABASE_URL === 'undefined') return false;
+    var prefix = storeKey('x').slice(0,-1);
+    var urls = [
+      SUPABASE_URL + '/rest/v1/app_data?select=key,updated_at&key=like.' + encodeURIComponent(prefix) + '*&order=updated_at.desc&limit=1',
+      SUPABASE_URL + '/rest/v1/app_data?select=key,updated_at&key=in.(iepp_users,iepp_ieppRegistry)&order=updated_at.desc&limit=1'
+    ];
+    var newest = 0;
+    for (var i=0;i<urls.length;i++){
+      try{
+        var r = await window.__cloudRestFetch(urls[i], { headers:{} });
+        var rows = r.ok ? await r.json() : [];
+        if (Array.isArray(rows) && rows[0]){ var t = Date.parse(rows[0].updated_at); if (isFinite(t) && t > newest) newest = t; }
+      }catch(e){}
+    }
+    var changed = newest > lastSeen && lastSeen > 0;
+    if (newest > lastSeen) lastSeen = newest;
+    if (!storeOnly && (changed || lastSeen === 0 && newest > 0)) schedule(500, 'autre-appareil');
+    return changed;
+  }
+
+  function startLoops(){
+    setInterval(function(){
+      if (!logged() || document.hidden) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false){ status='offline'; chip(); return; }
+      if (Date.now() - lastRunAt > 10*60*1000) run('periodique'); else probe(false);
+    }, 45000);
+    window.addEventListener('online', function(){ if (logged()) schedule(1500, 'reseau'); });
+    window.addEventListener('offline', function(){ status='offline'; chip(); });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && logged() && Date.now()-lastRunAt > 30000) schedule(800, 'retour-onglet'); });
+    window.addEventListener('focus', function(){ if (logged() && Date.now()-lastRunAt > 60000) schedule(800, 'focus'); });
+    /* après chaque enregistrement : envoi/fusion regroupés */
+    var _save = window.save;
+    if (typeof _save === 'function' && !_save.__coh){
+      var w = function(){ var r = _save.apply(this, arguments); try{ if (logged() && ready()) schedule(6000, 'saisie'); }catch(e){} return r; };
+      w.__coh = true; for (var k in _save) { try{ w[k] = _save[k]; }catch(e){} }
+      window.save = w;
+    }
+  }
+
+  /* ouverture de session : première réconciliation dès que le cloud est prêt */
+  var seenUser = null;
+  setInterval(function(){
+    var u = logged() ? (S().user.username || S().user.id || 'u') : null;
+    try{ chip(); }catch(e){}
+        if (u && u !== seenUser){ seenUser = u; lastFp = null; lastSeen = 0; schedule(2500, 'login'); }
+    if (!u && seenUser){ seenUser = null; chip(); }
+  }, 1500);
+
+  /* ---------- pastille + panneau ---------- */
+  function hhmm(t){ try{ return new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+  function chip(){
+    var el = document.getElementById('iepp-coh-chip');
+    if (!logged() || !isSA()){ if (el) el.style.display='none'; var pp=document.getElementById('iepp-coh-panel'); if (pp) pp.remove(); return; }
+    if (!el){
+      el = document.createElement('div'); el.id = 'iepp-coh-chip';
+      el.setAttribute('role','button'); el.title = 'Cohérence des données : cliquer pour le détail';
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:9990;font:600 11px/1.2 system-ui,sans-serif;padding:6px 10px;border-radius:999px;background:#fff;color:#1f2937;border:1px solid #cbd5e1;box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer;user-select:none;max-width:70vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+      el.addEventListener('click', function(){ togglePanel(); });
+      document.body.appendChild(el);
+      var st = document.createElement('style'); st.textContent='@media print{#iepp-coh-chip,#iepp-coh-panel{display:none!important}}'; document.head.appendChild(st);
+    }
+    el.style.display = '';
+    var m = meta(), fp = fingerprint(), color = '#16a34a', txt;
+    if (status==='sync'){ color='#d97706'; txt='⟳ Réconciliation…'; }
+    else if (status==='offline' || (typeof navigator!=='undefined' && navigator.onLine===false)){ color='#dc2626'; txt='● Hors ligne · données locales · ' + fp; }
+    else if (status==='error'){ color='#dc2626'; txt='● Synchro à reprendre · ' + fp; }
+    else { txt = '✔ À jour' + (m.lastOk ? ' ' + hhmm(m.lastOk) : '') + ' · empreinte ' + fp; }
+    el.style.borderColor = color; el.style.color = color === '#16a34a' ? '#14532d' : color;
+    el.textContent = txt;
+  }
+  function panelOpen(){ return !!document.getElementById('iepp-coh-panel'); }
+  function togglePanel(){ if (!isSA()) return; if (panelOpen()) document.getElementById('iepp-coh-panel').remove(); else renderPanel(); }
+  function fr(n){ try{ return (+n||0).toLocaleString('fr-FR'); }catch(e){ return String(n); } }
+  function renderPanel(){
+    if (!isSA()) return;
+    var old = document.getElementById('iepp-coh-panel'); if (old) old.remove();
+    var a = analyse(), c = a.counts, m = meta();
+    var p = document.createElement('div'); p.id = 'iepp-coh-panel';
+    p.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:44px;z-index:9991;width:min(440px,94vw);max-height:78vh;overflow:auto;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:14px;font:13px/1.45 system-ui,sans-serif;color:#111827';
+    var rows = [['Écoles',c.ecoles],['Élèves (total)',c.eleves],['Garçons',c.garcons],['Filles',c.filles],['Agents',c.agents],['Utilisateurs',c.utilisateurs]]
+      .map(function(r){ return '<tr><td style="padding:3px 6px;border-bottom:1px solid #eef2f7">'+r[0]+'</td><td style="padding:3px 6px;border-bottom:1px solid #eef2f7;text-align:right"><b>'+fr(r[1])+'</b></td></tr>'; }).join('');
+    var an = a.items.map(function(it){
+      var ex = it.exemples.map(function(e){ return '<li>'+esc(e.garde)+' <span style="color:#6b7280">('+e.versions+' versions' + (e.date?' · retenue : '+new Date(e.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'')+')</span></li>'; }).join('');
+      return '<div style="margin:6px 0"><b>'+esc(it.label)+'</b> : '+fr(it.brut)+' enregistrés → <b>'+fr(it.unique)+'</b> uniques'
+        + (it.doublons>0?' <span style="color:#b45309">('+fr(it.doublons)+' doublon(s) écarté(s) du calcul)</span>':' <span style="color:#16a34a">✔ aucun doublon</span>')
+        + (ex?'<ul style="margin:2px 0 0 16px;padding:0;font-size:12px">'+ex+'</ul>':'')+'</div>';
+    }).join('');
+    p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:14px">Cohérence des données</b><button id="iepp-coh-x" style="border:0;background:none;font-size:18px;cursor:pointer">×</button></div>'
+      + '<div style="margin-bottom:6px">Empreinte : <b style="font-family:monospace;font-size:15px">'+a.fp+'</b> <span style="color:#6b7280">— identique sur deux appareils = mêmes chiffres.</span></div>'
+      + '<table style="width:100%;border-collapse:collapse;margin-bottom:8px">'+rows+'</table>'
+      + '<div style="font-weight:700;margin-top:4px">Analyse des doublons (la version la plus récente est retenue)</div>' + an
+      + '<div style="color:#6b7280;margin-top:8px;font-size:12px">Dernière réconciliation : '+(m.lastOk?new Date(m.lastOk).toLocaleString('fr-FR'):'—')+' · automatique : ouverture, retour du réseau, après chaque saisie, et dès qu’un autre appareil envoie des données.</div>'
+      + '<div style="margin-top:10px;display:flex;gap:8px"><button id="iepp-coh-go" style="flex:1;padding:8px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer">Analyser et réconcilier maintenant</button></div>';
+    document.body.appendChild(p);
+    document.getElementById('iepp-coh-x').onclick = function(){ p.remove(); };
+    try{ if (window.IeppStabilite) window.IeppStabilite.fill(p); }catch(e){}
+    document.getElementById('iepp-coh-go').onclick = function(){ run('manuel', true); };
+  }
+
+  window.IeppCoherence = {
+    version: 'coh-1.0', run: run, probe: probe, analyse: analyse, counts: counts, fingerprint: fingerprint,
+    rules: { ts: ts, better: better, effRows: effRows, officialEcoles: officialEcoles, uniquePersonnel: uniquePersonnel, uniqueEleves: uniqueEleves, uniqueUsers: uniqueUsers, nums: nums }
+  };
+  try{ startLoops(); chip(); }catch(e){ console.warn('[coherence]', e); }
+})();
+</script>
+
+
+<style id="iepp-calme">
+/* STABILITÉ VISUELLE — couleurs conservées, plus aucun mouvement parasite (additif) */
+html{scrollbar-gutter:stable}
+.hero,.topbar h2,.stat::before,.btn,.btn-primary,.btn-green,.btn-success,.btn-danger,.btn-red,.btn-orange,.btn-warning,
+.sb-link,.sb-link.active,.sb-link .sb-icon,.login-deco,#btn-se-connecter,.badge{animation:none!important}
+.hero:hover,.stat:hover,.btn:hover,.sb-link:hover,.sb-link:hover .sb-icon,.badge:hover,.card:hover{transform:none!important;animation:none!important}
+.hero,.stat,.btn,.sb-link,.sb-link .sb-icon,.badge,.card{transition:background-color .15s ease,box-shadow .15s ease,border-color .15s ease,color .15s ease!important}
+.hero:hover{animation-duration:0s!important}
+#vb-glow{display:none!important}
+#tb-time,#tb-date,#sync-badge,#anscolaire-badge,#ctr-recus,#ctr-emis{font-variant-numeric:tabular-nums}
+</style>
 </body>
 </html>
