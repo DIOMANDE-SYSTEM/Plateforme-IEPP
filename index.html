@@ -1833,7 +1833,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#16a34a!import
       <button class="icon-btn" onclick="logout()" title="Déconnexion">↩</button>
     </div>
     <div class="sb-footer" style="padding:12px 14px;margin-top:8px;border-top:1px solid var(--line);font-size:10px;line-height:1.55;color:#607089;text-align:center">
-      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le samedi 26 décembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
+      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le dimanche 27 décembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
     </div>
   </aside>
 
@@ -1866,7 +1866,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#16a34a!import
       <!-- Page content injected here -->
     </div>
     <footer id="app-footer" style="padding:14px 24px;margin-top:8px;border-top:1px solid var(--line);text-align:center;font-size:12px;color:#607089;line-height:1.6">
-      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le samedi 26 décembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
+      © EPLUS 2026 - Tous droits réservés &nbsp;|&nbsp; Dernière mise à jour le dimanche 27 décembre 2026 &nbsp;|&nbsp; Conception et design DIOM-2YA — contact : <a href="tel:+2250172710337" style="color:inherit;font-weight:600;text-decoration:underline">+225 01-72-710-337</a> / <a href="tel:+2250505154169" style="color:inherit;font-weight:600;text-decoration:underline">05-05-154-169</a>. Email: <a href="mailto:diomyaya28@yahoo.fr" style="color:inherit;font-weight:600;text-decoration:underline">diomyaya28@yahoo.fr</a> / <a href="mailto:eplus2026@gmail.com" style="color:inherit;font-weight:600;text-decoration:underline">eplus2026@gmail.com</a>
     </footer>
   </main>
   <!-- Bouton flottant universel : Demande d'autorisation d'absence (tous les services) -->
@@ -2191,6 +2191,89 @@ function activeIeppLabel(){
 function activeIeppShort(){ return activeIeppLabel().replace(/^IEPP\s+/i,''); }
 /* Lieu du « Fait à » : école en cours (directeur/instituteur) sinon IEPP en cours */
 function lieuFait(){ try{ var u=(state&&state.user)||{}; if((u.role==='directeur'||u.role==='instituteur')&&u.ecole) return String(u.ecole); return activeIeppShort()||''; }catch(e){ return ''; } }
+/* ==================================================================
+   PÉRIMÈTRE DE CHAQUE UTILISATEUR (26/12/2026)
+   - Directeur : son école. Instituteur : sa classe. Service : les rubriques de son service.
+   - Super administrateur, Inspecteur, Correspondant fichier (et personnel DRENAET) : toute leur circonscription.
+   L'appareil ne garde et n'échange QUE ce périmètre. Les mêmes règles sont appliquées par la base (1_activer_securite.sql).
+   ================================================================== */
+var IeppPerimetre = (function(){
+  var COMMUN = 'ecoles effectifs effPrimaire effPrescolaire effClasses courrier notifications rapportsService corbeille audit dupBlock annIgnReg'.split(' ');
+  var ALPHA = 'alphaCentres alphaAuditeurs alphaMatriceAction alphaPasserelles alphaEcolesCom alphaRapports alphaBullDom alphaEcoEleves alphaPassEleves alphaEcoMatrice alphaPassMatrice alphaBulletins alphaSupRapports islamStructures islamApprenants islamMatriceAction archives';
+  var COMPO = 'notesCompos notesComposRem notesComposDfa rapportsAuto rapportsRentree ';
+  var R = {
+    directeur: COMPO+'personnel elevesFichier absences immatRequests consoEcoles fichesClasse ceapCandidates matriceExamens examens absEleves archives fichesPeda recrutementCP1 recrutementMater statSituationReg visites fichesSuivi',
+    instituteur: COMPO+'elevesFichier absences immatRequests fichesClasse ceapCandidates matriceExamens examens absEleves aserEleves pnapasClasse fichesPeda archives notesMat recrutementCP1 recrutementMater statSituationReg visites fichesSuivi',
+    cpi: COMPO+'visites cppp cpppBulletins matriceCpi secteurs absences elevesFichier fichesPeda personnel absEleves pointage archives examens',
+    corresp_stat: COMPO+'elevesFichier recrutementCP1 recrutementMater alphaEcolesCom statSituationReg effMeta effRentreeMeta effRentreeMater effRentreePrim fichesCustom fichesReponses absEleves consoEcoles carteScolaire archives',
+    agent: 'elevesFichier examens personnel archives matrice statSituationReg alphaEcolesCom recrutementCP1 recrutementMater effMeta effRentreeMeta effRentreeMater effRentreePrim absences',
+    secretaire: 'secretariatReg cantineReg personnel archives rapportsAuto', courrier: 'archives', archiviste: 'archivisteReg archives',
+    econome: 'economat economatReg archives', viescolaire: 'matriceVieScolaire vieVisites vieClubs vieActivites viePlanification vieDocuments vieSettings archives',
+    smoss: 'smossReg absEleves archives', cantine: 'secretariatReg cantineReg personnel absEleves archives', coges: 'coges cogesReg archives',
+    alphabetisation: ALPHA, alpha: ALPHA, islam: ALPHA, enf_superviseur: 'alphaSupRapports archives', enf_coordo: ALPHA, enf_cesal: ALPHA, enf_auxiliaire: ALPHA,
+    autres: 'archives', examens: 'elevesFichier ceapCandidates matriceExamens examens absEleves archives',
+    rh: 'personnel rhAffectations rhDossiers rhFormations rhDocumentsRH matriceRH pointage absences rhSettings archives',
+    carte_scolaire: 'carteScolaire carteRapports archives',
+    suivi_eval: COMPO+'compositions pnapasResponses pnapas fichesPeda aser aserVerif aserEleves elevesFichier archives',
+    communication: 'communicationReg archives', bibliothecaire: 'biblioReg svcMat svcPerm archives'
+  };
+  /* rubriques triées fiche par fiche pour un directeur ou un instituteur */
+  var FICHES = 'elevesFichier personnel absences visites immatRequests notesCompos notesComposRem notesComposDfa absEleves fichesClasse consoEcoles fichesPeda rapportsAuto rapportsRentree recrutementCP1 recrutementMater aserEleves pnapasClasse notesMat effPrimaire effPrescolaire effectifs ceapCandidates fichesSuivi'.split(' ');
+  function U(){ return (typeof state!=='undefined' && state && state.user) || null; }
+  function n(x){ return String(x==null?'':x).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]+/g,' ').trim(); }
+  var cache = {}; function nc(x){ x = x==null?'':String(x); var v = cache[x]; if (v===undefined) v = cache[x] = n(x); return v; }
+  function complet(){ var u=U(); return !u || (!u.guest && !R[u.role]); }
+  function liste(){ var u=U(); return (u && !u.guest && R[u.role]) ? COMMUN.concat(R[u.role].split(' ')) : null; }
+  function garde(k){
+    if (GLOBAL_KEYS.has(k)) return true; var L = liste(); if (!L) return true;
+    if (L.indexOf(k) >= 0) return true;
+    var m = /^(.*)Deleted$/.exec(k); return !!(m && L.indexOf(m[1]) >= 0);
+  }
+  function ecoleU(u){ return u.role==='directeur' || u.role==='instituteur'; }
+  /* la rubrique k est-elle filtrée fiche par fiche pour cet utilisateur ? */
+  function filtree(k){ var u=U(); if (!u || u.guest || !R[u.role]) return false; if (k==='audit' || k==='corbeille') return true; return ecoleU(u) && !!u.ecole && FICHES.indexOf(k) >= 0; }
+  function visible(k, r, u){
+    u = u || U(); if (!r || typeof r !== 'object') return true;
+    if (k==='audit') return r.user === u.username;
+    if (k==='corbeille') return r.deletedBy === u.username;
+    if (r.username != null && r.username !== '' && r.username === u.username) return true;
+    var e = r.ecole || r.ecoleDemandeur || ((k==='effPrimaire'||k==='effPrescolaire') ? r.nom : '') || '';
+    if (!e) return !r.username || (r.demandeur ? r.demandeur === u.name : false);
+    if (nc(e) !== nc(u.ecole)) return false;
+    if (u.role === 'instituteur'){
+      var c = k==='elevesFichier' ? r.niveau : (/^(notesCompos|notesComposDfa|absEleves)$/.test(k) ? r.classe : '');
+      if (c && u.classe && nc(c) !== nc(u.classe) && !(u.niveau2 && nc(c) === nc(u.niveau2))) return false;
+    }
+    return true;
+  }
+  function filtre(k, L){ if (!Array.isArray(L) || !filtree(k)) return L; var u=U(); return L.filter(function(r){ return visible(k, r, u); }); }
+  function marque(){ var u=U(); return complet() ? 'tout' : [u.role, u.username, u.ecole, u.classe, u.niveau2].map(nc).join('/'); }
+  /* À la connexion : l'appareil ne garde que le périmètre. Les fiches d'un autre profil du même appareil (non envoyées,
+     ou utiles à un Inspecteur qui s'y est connecté récemment) sont mises de côté et rendues à sa prochaine connexion. */
+  function appliquer(){
+    var u=U(); if (!u || u.guest) return;
+    var tout = complet(), recent = false;
+    try { if (tout) localStorage.setItem('iepp_profil_complet', String(Date.now())); else recent = Date.now() - (+localStorage.getItem('iepp_profil_complet')||0) < 30*86400000; } catch(e){}
+    SCOPED_KEY_LIST.forEach(function(k){
+      if (/Deleted$/.test(k)) return;
+      var f = storeKey(k), p = 'iepp__plein_' + f, L, S;
+      try {
+        S = localStorage.getItem(p); L = localStorage.getItem(f);
+        if (S == null && (tout || L == null || L === '[]' || (garde(k) && !filtree(k)))) return;
+        L = JSON.parse(L || '[]'); if (!Array.isArray(L)) return;
+        var chg = false;
+        if (S != null){ var a = {}; L.forEach(function(r){ a[genericRecKey(r)] = 1; }); (JSON.parse(S)||[]).forEach(function(r){ if (!a[genericRecKey(r)]) { L.push(r); chg = true; } }); }
+        var reste = [], ok = L;
+        if (!tout){ ok = []; var g = garde(k), fi = filtree(k); L.forEach(function(r){ (g && (!fi || visible(k, r, u)) ? ok : reste).push(r); }); }
+        var attente = false; try { attente = IeppSyncCore.ver(f) > 0; } catch(e){}
+        if (reste.length && (recent || attente || S != null)) localStorage.setItem(p, JSON.stringify(reste)); else if (S != null) localStorage.removeItem(p);
+        if (chg || reste.length) localStorage.setItem(f, JSON.stringify(ok));
+      } catch(e){ console.warn('[périmètre]', k, e); }
+    });
+  }
+  return { complet: complet, garde: garde, filtree: filtree, visible: visible, filtre: filtre, marque: marque, appliquer: appliquer };
+})();
+window.IeppPerimetre = IeppPerimetre;
 function storeKey(k){ return GLOBAL_KEYS.has(k) ? (KEY + k) : (KEY + activeScope + '_' + k); }
 
 /* Migration unique : les anciennes données globales deviennent celles de l'IEPP TENGRELA */
@@ -2209,6 +2292,7 @@ function storeKey(k){ return GLOBAL_KEYS.has(k) ? (KEY + k) : (KEY + activeScope
 const TENGRELA_ECOLES = [{"id":"ten1","nom":"EPC CHERIFLA DE TENGRELA","code":"320163","codeAGCP":"E12438771","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":0,"classes":6,"statut":"Privé"},{"id":"ten2","nom":"EPP ABDOULAYE KONE 2 KANAKONO","code":"E006709","codeAGCP":"E020574","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":0,"classes":6,"statut":"Public"},{"id":"ten3","nom":"EPP KOUROUKORO","code":"120007","codeAGCP":"E018491","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":0,"classes":6,"statut":"Public"},{"id":"ten4","nom":"MATERNELLE DEBETE","code":"1200013","codeAGCP":"E018197","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":0,"classes":3,"statut":"Public"},{"id":"ten5","nom":"MATERNELLE PAPARA","code":"1200012","codeAGCP":"E018196","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":0,"classes":3,"statut":"Public"},{"id":"ten6","nom":"EPP NEGUEPIE 2","code":"1200011","codeAGCP":"E018195","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":205,"classes":6,"statut":"Public"},{"id":"ten7","nom":"EPP PAPARA 2","code":"1200010","codeAGCP":"E018194","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":207,"classes":6,"statut":"Public"},{"id":"ten8","nom":"EPP DIAMAKANI 2","code":"1200009","codeAGCP":"E018193","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":58,"classes":5,"statut":"Public"},{"id":"ten9","nom":"EPP KOUROUKORO","code":"1200007","codeAGCP":"E018191","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":0,"classes":6,"statut":"Public"},{"id":"ten10","nom":"EPP KANAKONO 1","code":"E006708","codeAGCP":"E017924","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":0,"classes":6,"statut":"Public"},{"id":"ten11","nom":"EPP SAN 1","code":"E006724","codeAGCP":"E017907","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":43,"classes":5,"statut":"Public"},{"id":"ten12","nom":"EPP ZIEKOUNDOUGOU","code":"12004","codeAGCP":"E017003","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":26,"classes":6,"statut":"Public"},{"id":"ten13","nom":"kokari","code":"100002","codeAGCP":"E015583","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":53,"classes":5,"statut":"Public"},{"id":"ten14","nom":"EPP COULIBALY YACOUBA 4","code":"27-120-060","codeAGCP":"E006751","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":152,"classes":6,"statut":"Public"},{"id":"ten15","nom":"EPP COULIBALY YACOUBA 2","code":"27-120-059","codeAGCP":"E006750","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":268,"classes":6,"statut":"Public"},{"id":"ten16","nom":"EPP KAPEGUE","code":"27-120-055","codeAGCP":"E006746","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":35,"classes":6,"statut":"Public"},{"id":"ten17","nom":"EPP BENIASSO","code":"27-120-052","codeAGCP":"E006743","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":75,"classes":6,"statut":"Public"},{"id":"ten18","nom":"EPP BASSO","code":"27-120-051","codeAGCP":"E006742","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":33,"classes":2,"statut":"Public"},{"id":"ten19","nom":"EPP ZELESSO","code":"27-120-049","codeAGCP":"E006740","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":50,"classes":5,"statut":"Public"},{"id":"ten20","nom":"EPP ZANASSO","code":"27-120-048","codeAGCP":"E006739","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":133,"classes":6,"statut":"Public"},{"id":"ten21","nom":"EPP TIONGOLI","code":"27-120-047","codeAGCP":"E006738","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":30,"classes":3,"statut":"Public"},{"id":"ten22","nom":"EPP TIENDERIME","code":"27-120-046","codeAGCP":"E006737","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":77,"classes":6,"statut":"Public"},{"id":"ten23","nom":"EPP TIEMPA","code":"27-120-045","codeAGCP":"E006736","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":18,"classes":3,"statut":"Public"},{"id":"ten24","nom":"EPP KEBE BALLO 2","code":"27-120-043","codeAGCP":"E006734","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":93,"classes":5,"statut":"Public"},{"id":"ten25","nom":"EPP KEBE BALLO 1","code":"27-120-042","codeAGCP":"E006733","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":145,"classes":3,"statut":"Public"},{"id":"ten26","nom":"EPP COULIBALY YACOUBA 3","code":"27-120-041","codeAGCP":"E006732","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":142,"classes":6,"statut":"Public"},{"id":"ten27","nom":"EPP COULIBALY YACOUBA 1","code":"27-120-040","codeAGCP":"E006731","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":163,"classes":6,"statut":"Public"},{"id":"ten28","nom":"EPP TCHALAKA","code":"27-120-036","codeAGCP":"E006727","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":52,"classes":6,"statut":"Public"},{"id":"ten29","nom":"EPP TAMANIA","code":"27-120-035","codeAGCP":"E006726","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":98,"classes":6,"statut":"Public"},{"id":"ten30","nom":"EPP PAPARA","code":"27-120-030","codeAGCP":"E006721","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":193,"classes":6,"statut":"Public"},{"id":"ten31","nom":"EPP NIGOUNI","code":"27-120-029","codeAGCP":"E006720","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":66,"classes":6,"statut":"Public"},{"id":"ten32","nom":"EPP NIANRANGBA","code":"27-120-028","codeAGCP":"E006719","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":24,"classes":5,"statut":"Public"},{"id":"ten33","nom":"EPP NEGUEPIE","code":"27-120-027","codeAGCP":"E006718","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":124,"classes":6,"statut":"Public"},{"id":"ten34","nom":"EPP NANIASSO","code":"27-120-026","codeAGCP":"E006717","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":63,"classes":6,"statut":"Public"},{"id":"ten35","nom":"EPP M'BELLE","code":"27-120-025","codeAGCP":"E006716","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":81,"classes":6,"statut":"Public"},{"id":"ten36","nom":"EPP M'BASSO","code":"27-120-024","codeAGCP":"E006715","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":94,"classes":6,"statut":"Public"},{"id":"ten37","nom":"EPP MANIASSO","code":"27-120-023","codeAGCP":"E006714","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":79,"classes":6,"statut":"Public"},{"id":"ten38","nom":"EPP LA JOIE","code":"27-120-021","codeAGCP":"E006712","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":0,"classes":6,"statut":"Public"},{"id":"ten39","nom":"EPP KOLONZA","code":"27-120-019","codeAGCP":"E006710","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":42,"classes":6,"statut":"Public"},{"id":"ten40","nom":"EPP IRIBASSO","code":"27-120-016","codeAGCP":"E006707","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":61,"classes":6,"statut":"Public"},{"id":"ten41","nom":"EPP FLABOUGOU","code":"27-120-015","codeAGCP":"E006706","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":46,"classes":6,"statut":"Public"},{"id":"ten42","nom":"EPP FENI","code":"27-120-014","codeAGCP":"E006705","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":281,"classes":6,"statut":"Public"},{"id":"ten43","nom":"EPP DIAMAKANI","code":"27-120-012","codeAGCP":"E006703","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":179,"classes":6,"statut":"Public"},{"id":"ten44","nom":"EPP DEBETE","code":"27-120-011","codeAGCP":"E006702","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":49,"classes":3,"statut":"Public"},{"id":"ten45","nom":"EPP BOUGOULA","code":"27-120-010","codeAGCP":"E006701","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":104,"classes":6,"statut":"Public"},{"id":"ten46","nom":"EPC NDA TENGRELA","code":"27-120-008","codeAGCP":"E006699","commune":"Tengrela","milieu":"Urbain","directeur":"","effectif":366,"classes":6,"statut":"Privé"},{"id":"ten47","nom":"EPP SOROKOUMO","code":"27-120-006","codeAGCP":"E006697","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":246,"classes":6,"statut":"Public"},{"id":"ten48","nom":"EPP FIMBIASSO","code":"27-120-005","codeAGCP":"E006696","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":79,"classes":6,"statut":"Public"},{"id":"ten49","nom":"EPP DOUBASSO","code":"27-120-003","codeAGCP":"E006694","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":30,"classes":2,"statut":"Public"},{"id":"ten50","nom":"EPP KOULOUSSON","code":"27-120-002","codeAGCP":"E006693","commune":"Tengrela","milieu":"Rural","directeur":"","effectif":72,"classes":6,"statut":"Public"},{"id":"ten51","nom":"MATERNELLE LES ALOUETTES","code":"TEN-M-001","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":3,"statut":"Public"},{"id":"ten52","nom":"MATERNELLE NEGUEPIE","code":"TEN-M-002","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":3,"statut":"Public"},{"id":"ten53","nom":"MATERNELLE TAMANIA","code":"TEN-M-003","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":3,"statut":"Public"},{"id":"ten54","nom":"MATERNELLE TENGRELA","code":"TEN-M-004","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":3,"statut":"Public"},{"id":"ten55","nom":"MATERNELLE OLGA MONGELAS (PRIVEE)","code":"TEN-M-005","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":3,"statut":"Privé"},{"id":"ten56","nom":"CPC BASSO","code":"TEN-C-001","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":0,"statut":"Communautaire"},{"id":"ten57","nom":"CPC SOROKOUMO","code":"TEN-C-002","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":0,"statut":"Communautaire"},{"id":"ten58","nom":"CPC ZELESSO","code":"TEN-C-003","codeAGCP":"","commune":"Tengrela","milieu":"","directeur":"","effectif":0,"classes":0,"statut":"Communautaire"}];
 const TENGRELA_EFF_PRIMAIRE = [{"id":"efr6","nom":"EPP NEGUEPIE 2","cp1G":18,"cp1F":17,"cp2G":16,"cp2F":16,"ce1G":13,"ce1F":12,"ce2G":19,"ce2F":18,"cm1G":13,"cm1F":12,"cm2G":26,"cm2F":25},{"id":"efr7","nom":"EPP PAPARA 2","cp1G":24,"cp1F":23,"cp2G":18,"cp2F":17,"ce1G":17,"ce1F":17,"ce2G":24,"ce2F":23,"cm1G":7,"cm1F":7,"cm2G":15,"cm2F":15},{"id":"efr8","nom":"EPP DIAMAKANI 2","cp1G":0,"cp1F":0,"cp2G":1,"cp2F":0,"ce1G":3,"ce1F":2,"ce2G":7,"ce2F":7,"cm1G":7,"cm1F":6,"cm2G":13,"cm2F":12},{"id":"efr11","nom":"EPP SAN 1","cp1G":19,"cp1F":18,"cp2G":1,"cp2F":1,"ce1G":1,"ce1F":0,"ce2G":1,"ce2F":0,"cm1G":1,"cm1F":1,"cm2G":0,"cm2F":0},{"id":"efr12","nom":"EPP ZIEKOUNDOUGOU","cp1G":3,"cp1F":2,"cp2G":2,"cp2F":2,"ce1G":2,"ce1F":2,"ce2G":2,"ce2F":1,"cm1G":3,"cm1F":2,"cm2G":3,"cm2F":2},{"id":"efr13","nom":"kokari","cp1G":3,"cp1F":2,"cp2G":6,"cp2F":5,"ce1G":7,"ce1F":7,"ce2G":9,"ce2F":8,"cm1G":0,"cm1F":0,"cm2G":3,"cm2F":3},{"id":"efr14","nom":"EPP COULIBALY YACOUBA 4","cp1G":20,"cp1F":20,"cp2G":11,"cp2F":10,"ce1G":9,"ce1F":8,"ce2G":10,"ce2F":9,"cm1G":5,"cm1F":5,"cm2G":23,"cm2F":22},{"id":"efr15","nom":"EPP COULIBALY YACOUBA 2","cp1G":26,"cp1F":24,"cp2G":25,"cp2F":24,"ce1G":17,"ce1F":17,"ce2G":20,"ce2F":20,"cm1G":21,"cm1F":21,"cm2G":27,"cm2F":26},{"id":"efr16","nom":"EPP KAPEGUE","cp1G":2,"cp1F":2,"cp2G":6,"cp2F":5,"ce1G":3,"ce1F":3,"ce2G":3,"ce2F":2,"cm1G":2,"cm1F":2,"cm2G":3,"cm2F":2},{"id":"efr17","nom":"EPP BENIASSO","cp1G":4,"cp1F":4,"cp2G":7,"cp2F":6,"ce1G":14,"ce1F":14,"ce2G":5,"ce2F":5,"cm1G":3,"cm1F":2,"cm2G":6,"cm2F":5},{"id":"efr18","nom":"EPP BASSO","cp1G":0,"cp1F":0,"cp2G":0,"cp2F":0,"ce1G":0,"ce1F":0,"ce2G":0,"ce2F":0,"cm1G":4,"cm1F":3,"cm2G":13,"cm2F":13},{"id":"efr19","nom":"EPP ZELESSO","cp1G":0,"cp1F":0,"cp2G":3,"cp2F":3,"ce1G":4,"ce1F":4,"ce2G":1,"ce2F":1,"cm1G":5,"cm1F":4,"cm2G":13,"cm2F":12},{"id":"efr20","nom":"EPP ZANASSO","cp1G":2,"cp1F":2,"cp2G":12,"cp2F":12,"ce1G":8,"ce1F":7,"ce2G":8,"ce2F":8,"cm1G":13,"cm1F":12,"cm2G":25,"cm2F":24},{"id":"efr21","nom":"EPP TIONGOLI","cp1G":0,"cp1F":0,"cp2G":0,"cp2F":0,"ce1G":0,"ce1F":0,"ce2G":1,"ce2F":1,"cm1G":2,"cm1F":1,"cm2G":13,"cm2F":12},{"id":"efr22","nom":"EPP TIENDERIME","cp1G":9,"cp1F":9,"cp2G":10,"cp2F":9,"ce1G":6,"ce1F":6,"ce2G":6,"ce2F":6,"cm1G":4,"cm1F":3,"cm2G":5,"cm2F":4},{"id":"efr23","nom":"EPP TIEMPA","cp1G":0,"cp1F":0,"cp2G":0,"cp2F":0,"ce1G":0,"ce1F":0,"ce2G":2,"ce2F":2,"cm1G":5,"cm1F":5,"cm2G":2,"cm2F":2},{"id":"efr24","nom":"EPP KEBE BALLO 2","cp1G":5,"cp1F":5,"cp2G":5,"cp2F":4,"ce1G":1,"ce1F":0,"ce2G":0,"ce2F":0,"cm1G":11,"cm1F":11,"cm2G":26,"cm2F":25},{"id":"efr25","nom":"EPP KEBE BALLO 1","cp1G":7,"cp1F":7,"cp2G":15,"cp2F":15,"ce1G":0,"ce1F":0,"ce2G":0,"ce2F":0,"cm1G":0,"cm1F":0,"cm2G":52,"cm2F":49},{"id":"efr26","nom":"EPP COULIBALY YACOUBA 3","cp1G":12,"cp1F":12,"cp2G":14,"cp2F":14,"ce1G":6,"ce1F":5,"ce2G":10,"ce2F":10,"cm1G":6,"cm1F":5,"cm2G":24,"cm2F":24},{"id":"efr27","nom":"EPP COULIBALY YACOUBA 1","cp1G":10,"cp1F":9,"cp2G":20,"cp2F":19,"ce1G":18,"ce1F":17,"ce2G":6,"ce2F":6,"cm1G":11,"cm1F":10,"cm2G":19,"cm2F":18},{"id":"efr28","nom":"EPP TCHALAKA","cp1G":2,"cp1F":1,"cp2G":5,"cp2F":5,"ce1G":4,"ce1F":4,"ce2G":4,"ce2F":4,"cm1G":1,"cm1F":1,"cm2G":11,"cm2F":10},{"id":"efr29","nom":"EPP TAMANIA","cp1G":10,"cp1F":10,"cp2G":5,"cp2F":5,"ce1G":9,"ce1F":8,"ce2G":10,"ce2F":10,"cm1G":7,"cm1F":7,"cm2G":9,"cm2F":8},{"id":"efr30","nom":"EPP PAPARA","cp1G":29,"cp1F":27,"cp2G":15,"cp2F":15,"ce1G":20,"ce1F":19,"ce2G":13,"ce2F":12,"cm1G":8,"cm1F":7,"cm2G":14,"cm2F":14},{"id":"efr31","nom":"EPP NIGOUNI","cp1G":6,"cp1F":6,"cp2G":6,"cp2F":6,"ce1G":6,"ce1F":6,"ce2G":6,"ce2F":6,"cm1G":4,"cm1F":4,"cm2G":5,"cm2F":5},{"id":"efr32","nom":"EPP NIANRANGBA","cp1G":0,"cp1F":0,"cp2G":1,"cp2F":0,"ce1G":3,"ce1F":3,"ce2G":3,"ce2F":3,"cm1G":2,"cm1F":1,"cm2G":4,"cm2F":4},{"id":"efr33","nom":"EPP NEGUEPIE","cp1G":23,"cp1F":23,"cp2G":11,"cp2F":10,"ce1G":1,"ce1F":0,"ce2G":1,"ce2F":0,"cm1G":13,"cm1F":13,"cm2G":15,"cm2F":14},{"id":"efr34","nom":"EPP NANIASSO","cp1G":3,"cp1F":3,"cp2G":3,"cp2F":3,"ce1G":8,"ce1F":8,"ce2G":9,"ce2F":9,"cm1G":4,"cm1F":3,"cm2G":5,"cm2F":5},{"id":"efr35","nom":"EPP M'BELLE","cp1G":3,"cp1F":2,"cp2G":6,"cp2F":5,"ce1G":8,"ce1F":8,"ce2G":1,"ce2F":0,"cm1G":3,"cm1F":2,"cm2G":22,"cm2F":21},{"id":"efr36","nom":"EPP M'BASSO","cp1G":8,"cp1F":7,"cp2G":11,"cp2F":11,"ce1G":11,"ce1F":11,"ce2G":8,"ce2F":8,"cm1G":5,"cm1F":4,"cm2G":5,"cm2F":5},{"id":"efr37","nom":"EPP MANIASSO","cp1G":6,"cp1F":6,"cp2G":4,"cp2F":4,"ce1G":5,"ce1F":4,"ce2G":3,"ce2F":3,"cm1G":2,"cm1F":2,"cm2G":20,"cm2F":20},{"id":"efr39","nom":"EPP KOLONZA","cp1G":2,"cp1F":2,"cp2G":4,"cp2F":4,"ce1G":4,"ce1F":3,"ce2G":4,"ce2F":4,"cm1G":1,"cm1F":1,"cm2G":7,"cm2F":6},{"id":"efr40","nom":"EPP IRIBASSO","cp1G":3,"cp1F":3,"cp2G":10,"cp2F":9,"ce1G":4,"ce1F":4,"ce2G":6,"ce2F":6,"cm1G":4,"cm1F":4,"cm2G":4,"cm2F":4},{"id":"efr41","nom":"EPP FLABOUGOU","cp1G":4,"cp1F":3,"cp2G":3,"cp2F":2,"ce1G":2,"ce1F":2,"ce2G":6,"ce2F":6,"cm1G":4,"cm1F":3,"cm2G":6,"cm2F":5},{"id":"efr42","nom":"EPP FENI","cp1G":28,"cp1F":27,"cp2G":32,"cp2F":30,"ce1G":42,"ce1F":41,"ce2G":17,"ce2F":16,"cm1G":5,"cm1F":4,"cm2G":20,"cm2F":19},{"id":"efr43","nom":"EPP DIAMAKANI","cp1G":18,"cp1F":18,"cp2G":22,"cp2F":22,"ce1G":12,"ce1F":11,"ce2G":9,"ce2F":8,"cm1G":9,"cm1F":9,"cm2G":21,"cm2F":20},{"id":"efr44","nom":"EPP DEBETE","cp1G":0,"cp1F":0,"cp2G":1,"cp2F":0,"ce1G":0,"ce1F":0,"ce2G":0,"ce2F":0,"cm1G":1,"cm1F":0,"cm2G":24,"cm2F":23},{"id":"efr45","nom":"EPP BOUGOULA","cp1G":4,"cp1F":4,"cp2G":16,"cp2F":16,"ce1G":11,"ce1F":11,"ce2G":3,"ce2F":2,"cm1G":7,"cm1F":7,"cm2G":12,"cm2F":11},{"id":"efr46","nom":"EPC NDA TENGRELA","cp1G":29,"cp1F":28,"cp2G":38,"cp2F":37,"ce1G":33,"ce1F":32,"ce2G":29,"ce2F":27,"cm1G":29,"cm1F":28,"cm2G":29,"cm2F":27},{"id":"efr47","nom":"EPP SOROKOUMO","cp1G":22,"cp1F":22,"cp2G":20,"cp2F":19,"ce1G":25,"ce1F":24,"ce2G":17,"ce2F":16,"cm1G":16,"cm1F":15,"cm2G":26,"cm2F":24},{"id":"efr48","nom":"EPP FIMBIASSO","cp1G":3,"cp1F":2,"cp2G":3,"cp2F":2,"ce1G":8,"ce1F":8,"ce2G":10,"ce2F":9,"cm1G":7,"cm1F":7,"cm2G":10,"cm2F":10},{"id":"efr49","nom":"EPP DOUBASSO","cp1G":0,"cp1F":0,"cp2G":0,"cp2F":0,"ce1G":0,"ce1F":0,"ce2G":0,"ce2F":0,"cm1G":2,"cm1F":2,"cm2G":13,"cm2F":13},{"id":"efr50","nom":"EPP KOULOUSSON","cp1G":8,"cp1F":7,"cp2G":6,"cp2F":6,"ce1G":4,"ce1F":4,"ce2G":8,"ce2F":7,"cm1G":3,"cm1F":3,"cm2G":8,"cm2F":8}];
 /* ===== AMORCE IEPP TENGRELA (DRENAET Boundiali) — fichier dédié ===== */
+function ieppDate1(L){ return L.map(function(r){ return Object.assign({}, r, { _upd: 1 }); }); }
 (function seedTengrela(){
   try {
     var P = 'iepp_';
@@ -2218,14 +2302,14 @@ const TENGRELA_EFF_PRIMAIRE = [{"id":"efr6","nom":"EPP NEGUEPIE 2","cp1G":18,"cp
     var epKey = P + SCOPE + '_effPrimaire';
     var vKey  = P + 'tengrela_dataver';
     var cur = null; try { cur = localStorage.getItem(vKey); } catch(e){window.__ie&&__ie(e)}
-    if (cur !== VER) {
+    if (cur !== VER && localStorage.getItem(eKey) === null) {   /* CORRECTIF : jamais par-dessus une liste existante */
       // Mise à jour autoritative des écoles et des effectifs primaires par classe
-      localStorage.setItem(eKey, JSON.stringify(TENGRELA_ECOLES));
-      localStorage.setItem(epKey, JSON.stringify(TENGRELA_EFF_PRIMAIRE));
+      localStorage.setItem(eKey, JSON.stringify(ieppDate1(TENGRELA_ECOLES)));
+      localStorage.setItem(epKey, JSON.stringify(ieppDate1(TENGRELA_EFF_PRIMAIRE)));
       localStorage.setItem(vKey, VER);
     } else if (localStorage.getItem(eKey) === null) {
-      localStorage.setItem(eKey, JSON.stringify(TENGRELA_ECOLES));
-      localStorage.setItem(epKey, JSON.stringify(TENGRELA_EFF_PRIMAIRE));
+      localStorage.setItem(eKey, JSON.stringify(ieppDate1(TENGRELA_ECOLES)));
+      localStorage.setItem(epKey, JSON.stringify(ieppDate1(TENGRELA_EFF_PRIMAIRE)));
     }
     // Garantir la présence du compte iepptengrela pour un navigateur ayant déjà des comptes
     var uKey = P + 'users';
@@ -2248,13 +2332,13 @@ const TENGRELA_EXAMENS = [{"id": "ex1", "session": "CEPE 2026", "centre": "EPP N
   try {
     var P='iepp_', SCOPE='c_iepp_tengrela';
     var efKey=P+SCOPE+'_effectifs', efV=P+SCOPE+'_effectifs_ver', EFVER='eff-2026-08a';
-    if(localStorage.getItem(efKey)===null || localStorage.getItem(efV)!==EFVER){
-      localStorage.setItem(efKey, JSON.stringify(TENGRELA_EFFECTIFS));
+    if(localStorage.getItem(efKey)===null){
+      localStorage.setItem(efKey, JSON.stringify(ieppDate1(TENGRELA_EFFECTIFS)));
       localStorage.setItem(efV, EFVER);
     }
     var exKey=P+SCOPE+'_examens', exV=P+SCOPE+'_examens_ver', EXVER='ex-2026-08a';
-    if(localStorage.getItem(exKey)===null || localStorage.getItem(exV)!==EXVER){
-      localStorage.setItem(exKey, JSON.stringify(TENGRELA_EXAMENS));
+    if(localStorage.getItem(exKey)===null){
+      localStorage.setItem(exKey, JSON.stringify(ieppDate1(TENGRELA_EXAMENS)));
       localStorage.setItem(exV, EXVER);
     }
   } catch(e){ console.warn('seedTengrelaStats', e); }
@@ -2296,8 +2380,28 @@ try { window.state = state; } catch(e){window.__ie&&__ie(e)}
 
 var __PREV = {};   /* instantané des données d'amorçage (jamais encore enregistrées) : base de comparaison pour détecter les suppressions */
 function prevStored(k){ var sk=storeKey(k), v=null; try{ v=localStorage.getItem(sk); }catch(e){window.__ie&&__ie(e)} return v || __PREV[sk] || null; }
+/* Données d'exemple / d'origine livrées dans la page : date minimale (1), pour ne JAMAIS l'emporter sur une correction
+   ou une suppression faite par un utilisateur (avant : elles recevaient la date du jour et redevenaient « les plus récentes »). */
+function ieppAmorce(k, v){
+  try {
+    if (Array.isArray(v)) { if (k !== 'users') v.forEach(function(r){ if (r && typeof r === 'object' && !Array.isArray(r) && !r._upd) r._upd = 1; }); }
+    else if (v && RECORD_MERGE_OBJ[k]) Object.keys(v).forEach(function(p){ if (Array.isArray(v[p])) v[p].forEach(function(r){ if (r && typeof r === 'object' && !r._upd) r._upd = 2; }); });
+  } catch(e){}
+  return v;
+}
+var __amorces = null;
+function ieppAncienneAmorce(k, L){   /* appareils déjà utilisés : fiches d'origine jamais modifiées et sans date */
+  if (!Array.isArray(L) || activeScope !== 'c_iepp_tengrela' || !/^(ecoles|effPrimaire|effectifs|examens)$/.test(k)) return 0;
+  if (!L.some(function(r){ return r && !r._upd; })) return 0;
+  __amorces = __amorces || { ecoles:TENGRELA_ECOLES, effPrimaire:TENGRELA_EFF_PRIMAIRE, effectifs:TENGRELA_EFFECTIFS, examens:TENGRELA_EXAMENS };
+  var m = {}, n = 0; __amorces[k].forEach(function(r){ m[r.id] = r; });
+  L.forEach(function(r){ if (r && !r._upd && m[r.id] && ieppMeme(k, r, m[r.id])) { r._upd = 1; n++; } });
+  return n;
+}
 function load(k, fallback) {
   try { const v = localStorage.getItem(storeKey(k));
+    if (!v && fallback) ieppAmorce(k, fallback);
+    if (v) { var __v = JSON.parse(v); try { if (ieppAncienneAmorce(k, __v)) { v = JSON.stringify(__v); localStorage.setItem(storeKey(k), v); } ieppSuivre(k, __v, v); } catch(e){window.__ie&&__ie(e)} return __v; }
     if (!v && fallback && typeof fallback==='object' && (Array.isArray(fallback)?fallback.length:Object.keys(fallback).length)) { try{ __PREV[storeKey(k)] = JSON.stringify(fallback); }catch(e){window.__ie&&__ie(e)} }
     return v ? JSON.parse(v) : fallback; }
   catch(e) { return fallback; }
@@ -2343,21 +2447,26 @@ function rmTombKey(listKey){ return RECORD_MERGE[listKey] ? RECORD_MERGE[listKey
 
 /* Appelée par save() : tamponne les enregistrements modifiés (_upd) et
    enregistre en tombstone les ids présents avant mais absents maintenant. */
+function ieppCleNom(x){ return String(x==null?'':x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,''); }
 function recordMergeTrack(k, val){
   if (RECORD_MERGE_OBJ[k]) return recordMergeTrackObj(k, val);
   if (!RECORD_MERGE[k] || !Array.isArray(val)) return val;
   var prev = [];
   try { prev = JSON.parse(prevStored(k) || '[]') || []; } catch(e){ prev = []; }
   var prevById = {}; prev.forEach(function(it){ if(it && it.id!=null) prevById[it.id]=it; });
-  var now = Date.now();
+  var now = Date.now(), __mort = {}; try { (JSON.parse(localStorage.getItem(storeKey(rmTombKey(k)))||'[]')||[]).forEach(function(t){ if (t && t.id!=null) __mort[t.id] = t.at||0; }); } catch(e){}
   val.forEach(function(it){
     if (!it || it.id==null) return;
     var before = prevById[it.id];
     var strip = function(o){ var c=Object.assign({},o); delete c._upd; delete c._sub; delete c._ft; return JSON.stringify(c); };
-    if (!before) { it._upd = now; }            /* nouvel enregistrement (ex. import Excel) : toujours daté d'aujourd'hui, pour ne jamais être écarté par une ancienne suppression */
-    else if (strip(before) !== strip(it)) { it._upd = now; try{ cpsTrackSub(before, it, now); }catch(e){window.__ie&&__ie(e)} }      /* modifié → nouveau tampon */
-    else if (it._upd==null) { it._upd = before._upd || now; }     /* inchangé → on garde le tampon */
+    if (!before) { it._upd = (it._upd > 0 && it._upd <= 3) ? it._upd : Math.max(now, (__mort[it.id]||0) + 1); }            /* nouvel enregistrement (ex. import Excel) : toujours daté d'aujourd'hui, pour ne jamais être écarté par une ancienne suppression */
+    else if (strip(before) !== strip(it)) { if (ieppMeme(k, before, it)) { it._upd = before._upd || 3; return; } it._upd = Math.max(now, (+before._upd||0) + 1); try{ cpsTrackSub(before, it, it._upd); }catch(e){window.__ie&&__ie(e)} }      /* modifié → nouveau tampon */
+    else if (it._upd==null || it._upd < (before._upd||0)) { it._upd = before._upd || 3; }     /* inchangé → on garde le tampon */
   });
+  if (k==='ecoles' || k==='personnel'){   /* ancien nom d'une fiche renommée : à ne pas recréer automatiquement */
+    var __ren = []; val.forEach(function(it){ var b = it && it.id!=null && prevById[it.id]; if (b && b.nom && it.nom && ieppCleNom(b.nom) !== ieppCleNom(it.nom)) __ren.push({ id:'nom:'+ieppCleNom(b.nom), at:now, n:b.nom }); });
+    if (__ren.length) try { var __tk = storeKey(rmTombKey(k)), __tl = mergeTombstones(JSON.parse(localStorage.getItem(__tk)||'[]')||[], __ren); localStorage.setItem(__tk, JSON.stringify(__tl)); if (window.__cloudPush) window.__cloudPush(__tk, __tl); } catch(e){window.__ie&&__ie(e)}
+  }
   /* Tombstones : ids disparus */
   var tombKey = rmTombKey(k);
   if (tombKey){
@@ -2367,7 +2476,7 @@ function recordMergeTrack(k, val){
       var tomb = [];
       try { tomb = JSON.parse(localStorage.getItem(storeKey(tombKey)) || '[]') || []; } catch(e){ tomb = []; }
       var map = {}; tomb.forEach(function(t){ map[t.id]=t; });
-      removed.forEach(function(id){ map[id] = { id:id, at: now }; });
+      removed.forEach(function(id){ map[id] = { id:id, at: Math.max(now, (+(prevById[id]&&prevById[id]._upd)||0) + 1) }; if ((k==='ecoles'||k==='personnel') && prevById[id] && prevById[id].nom) map[id].n = prevById[id].nom; });
       /* ré-apparition d'un id (recréé) : on lève sa tombstone */
       val.forEach(function(it){ if(it&&it.id!=null && map[it.id]) delete map[it.id]; });
       var newTomb = Object.keys(map).map(function(id){ return map[id]; });
@@ -2399,6 +2508,7 @@ function genericRecKey(r){
   if (r==null || typeof r!=='object') return 'v:'+JSON.stringify(r);
   if (r.id!=null) return 'id:'+r.id;
   if (r.username!=null) return 'un:'+r.username;
+  if (r.iepp!=null && r.ecoles!=null && r.eleves!=null) return 'iepp:'+r.iepp;   /* totaux d'une IEPP : une seule ligne par IEPP */
   if (r.matricule!=null) return 'mat:'+r.matricule;
   if (r.code!=null && r.nom!=null) return 'cn:'+r.code+'|'+r.nom;
   return 'j:'+JSON.stringify(r);
@@ -2414,7 +2524,7 @@ function genericStampUpd(k, val){
   try{
     if (!isDeepMergeKey(k) || !Array.isArray(val)) return;
     var prev=[];
-    try{ prev = JSON.parse(localStorage.getItem(storeKey(k))||'[]')||[]; }catch(e){ prev=[]; }
+    try{ prev = JSON.parse(prevStored(k)||'[]')||[]; }catch(e){ prev=[]; }
     if (!Array.isArray(prev)) prev=[];
     function sig(o){ try{ var c={}; Object.keys(o).forEach(function(x){ if(x!=='_upd' && x!=='_sub' && x!=='_ft') c[x]=o[x]; }); return JSON.stringify(c); }catch(e){ return ''; } }
     var pm={}, po={}; prev.forEach(function(it){ if(it&&typeof it==='object'){ var kk0=genericRecKey(it); pm[kk0]=sig(it); po[kk0]=it; } });
@@ -2424,8 +2534,10 @@ function genericStampUpd(k, val){
       var kk=genericRecKey(it);
       if (kk.indexOf('j:')===0) return;               /* identité = contenu : ne pas toucher */
       if (!(kk in pm) || pm[kk]!==sig(it)){
-        it._upd = now;
-        if (po[kk]){ try{ cpsTrackSub(po[kk], it, now); }catch(e){window.__ie&&__ie(e)} }
+        if (!po[kk]) { if (!(it._upd > 0 && it._upd <= 3)) it._upd = now; return; }
+        if (__PREV[storeKey(k)] === undefined && it._upd === 1 && po[kk]._upd === 1 && ieppMeme(k, po[kk], it)) return;
+        it._upd = Math.max(now, (+po[kk]._upd||0) + 1);
+        if (po[kk]){ try{ cpsTrackSub(po[kk], it, it._upd); }catch(e){window.__ie&&__ie(e)} }
       }
     });
   }catch(e){ console.warn('genericStampUpd', e); }
@@ -2499,11 +2611,13 @@ function cpsDeepMerge(c, l){
     newer = (jl.length>=jc.length) ? l : c;
   } else newer = (tl>=tc) ? l : c;
   older = (newer===l) ? c : l;
+  if (Math.max(tc,tl) > 3 && Math.min(tc,tl) > 0 && Math.min(tc,tl) <= 3) return newer;   /* face à une donnée d'origine : la version saisie est prise telle quelle */
   var res={}; Object.keys(older).forEach(function(k){ res[k]=older[k]; }); Object.keys(newer).forEach(function(k){ res[k]=newer[k]; });
   /* champ par champ : la modification la plus récente l'emporte */
   var fn=newer._ft||{}, fo=older._ft||{}, ftm={};
   Object.keys(fo).forEach(function(x){ ftm[x]=fo[x]; }); Object.keys(fn).forEach(function(x){ ftm[x]=Math.max(ftm[x]||0, fn[x]||0); });
   Object.keys(fo).forEach(function(x){ if (x in older && (fo[x]||0) > (fn[x]||0) && !Array.isArray(older[x])) res[x]=older[x]; });
+  Object.keys(older).forEach(function(x){ if (!(x in newer) && (fn[x]||0) > (fo[x]||0)) delete res[x]; });   /* champ effacé volontairement */
   if (Object.keys(ftm).length) res._ft=ftm; else delete res._ft;
   var sub = cpsMergeSub(c._sub, l._sub);
   var fields={};
@@ -2580,7 +2694,7 @@ function genericUnionMerge(cloudArr, localArr, preferRicher){
   var keyOf = genericRecKey;
   function ts(r){
     if (r==null || typeof r!=='object') return 0;
-    var t = r._upd||r.updatedAt||r.updated_at||r._updatedAt;
+    var t = r._upd||r.updatedAt||r.updated_at||r._updatedAt||((r.iepp!=null && r.eleves!=null) ? Math.max(+r.at||0, +r.sat||0) : 0);
     var n = t ? (typeof t==='number'?t:Date.parse(t)) : 0;
     return isNaN(n)?0:n;
   }
@@ -2588,7 +2702,7 @@ function genericUnionMerge(cloudArr, localArr, preferRicher){
   (Array.isArray(cloudArr)?cloudArr:[]).forEach(function(r){ var k=keyOf(r); if(!(k in map)) order.push(k); map[k]=r; });
   (Array.isArray(localArr)?localArr:[]).forEach(function(r){
     var k=keyOf(r);
-    if(!(k in map)){ map[k]=r; order.push(k); }
+    if(!(k in map)){ if (r && r._upd === 1 && cloudArr && cloudArr.length) return; map[k]=r; order.push(k); }
     else {
       var tl=ts(r), tc=ts(map[k]);
       if (preferRicher){
@@ -2641,7 +2755,7 @@ function mergeGenericTomb(a, b){
 /* Une suppression est active tant qu'elle est plus récente que la dernière restauration/recréation */
 /* CORRECTIF 26/12/2026 : une suppression faite depuis cette version s'applique aussi aux copies restées sur les autres appareils
    (sauf fiche modifiée après la suppression, ou donnée calculée). Les anciennes marques de suppression gardent l'ancien comportement prudent. */
-var IEPP_DEL_CUTOFF = Date.UTC(2026, 11, 26);
+var IEPP_DEL_CUTOFF = 0;   /* toute suppression s'applique partout, quelle que soit sa date (copie gardée dans la Corbeille) */
 function gtombKeepLocal(li, at, calculee, r, cle){
   if (calculee && cle !== 'corbeille') return !!li;
   if ((+(r && r._upd) || 0) > at || (+(li && li._upd) || 0) > at) return true;   /* fiche modifiée ou restaurée APRÈS la suppression */
@@ -2668,8 +2782,9 @@ function genericTombTrack(k, val){
     try{ tomb = JSON.parse(localStorage.getItem(tk)||'[]')||[]; }catch(e){ tomb=[]; }
     var map={}; tomb.forEach(function(t){ if(t&&t.k!=null) map[t.k]=t; });
     var changed=false, now=Date.now();
-    removed.forEach(function(kk){ if(!map[kk] || !gtombActive(map[kk])){ map[kk]={k:kk, at:now, r:(map[kk]&&map[kk].r)||0}; changed=true; } });
-    Object.keys(nowKeys).forEach(function(kk){ if(map[kk] && gtombActive(map[kk])){ map[kk].r=now; changed=true; } });
+    var __pu={}; prev.forEach(function(x){ if(x&&x._upd) __pu[genericRecKey(x)]=+x._upd||0; });
+    removed.forEach(function(kk){ if(!map[kk] || !gtombActive(map[kk])){ map[kk]={k:kk, at:Math.max(now,(__pu[kk]||0)+1,((map[kk]&&map[kk].r)||0)+1), r:(map[kk]&&map[kk].r)||0}; changed=true; } });
+    Object.keys(nowKeys).forEach(function(kk){ if(map[kk] && gtombActive(map[kk])){ map[kk].r=Math.max(now,(map[kk].at||0)+1); changed=true; } });
     if (changed){
       var arr = Object.keys(map).map(function(kk){ return map[kk]; });
       try{ localStorage.setItem(tk, JSON.stringify(arr)); }catch(e){window.__ie&&__ie(e)}
@@ -2771,6 +2886,7 @@ function recordMergeArrays(listKey, cloudArr, localArr, cloudTomb, localTomb){
     var ex = byId[it.id];
     byId[it.id] = ex ? cpsDeepMerge(ex, it) : it;   /* on complète : rien n'est écrasé */
   };
+  if (cloudArr.length){ var __ec = {}; cloudArr.forEach(function(x){ if (x && x.id!=null) __ec[x.id] = 1; }); localArr = localArr.filter(function(x){ return !(x && x._upd === 1 && !__ec[x.id]); }); }   /* fiche d'origine de la page supprimée de la base en ligne : ne revient pas */
   localArr.forEach(consider);
   cloudArr.forEach(consider);
   var out = [];
@@ -2800,8 +2916,8 @@ function recordMergeTrackObj(k, val){
       if (!it || it.id==null) return;
       var before = prevById[it.id];
       if (!before){ if(it._upd==null) it._upd=now; }
-      else if (strip(before)!==strip(it)){ it._upd=now; try{ cpsTrackSub(before, it, now); }catch(e){window.__ie&&__ie(e)} }
-      else if (it._upd==null){ it._upd = before._upd || now; }
+      else if (strip(before)!==strip(it)){ it._upd=Math.max(now,(+before._upd||0)+1); try{ cpsTrackSub(before, it, it._upd); }catch(e){window.__ie&&__ie(e)} }
+      else if (it._upd==null){ it._upd = before._upd || 3; }
     });
   });
   var tombKey = RECORD_MERGE_OBJ[k].tomb;
@@ -2812,7 +2928,7 @@ function recordMergeTrackObj(k, val){
     if (!Array.isArray(prev[path])) return;
     var nowIds = {}; (Array.isArray(val[path])?val[path]:[]).forEach(function(it){ if(it&&it.id!=null) nowIds[it.id]=1; });
     prev[path].forEach(function(it){
-      if (it&&it.id!=null && !nowIds[it.id]) tmap[path+'\u00a7'+it.id] = { path:path, id:it.id, at:now };
+      if (it&&it.id!=null && !nowIds[it.id]) tmap[path+'\u00a7'+it.id] = { path:path, id:it.id, at:Math.max(now,(+it._upd||0)+1) };
     });
   });
   Object.keys(val).forEach(function(path){
@@ -2872,6 +2988,7 @@ function ensureMatriceList(stateKey, defaultFn){
     var def = defaultFn() || [];
     var toAdd = def.filter(function(it){ return it&&it.id!=null && !have[it.id] && !tomb[it.id]; });
     if (toAdd.length){
+      toAdd.forEach(function(r){ r._upd = 2; });
       state[stateKey] = cur.concat(toAdd);
       save(stateKey, state[stateKey]);
     }
@@ -2889,6 +3006,7 @@ function ensureMatriceObj(stateKey, path, defaultArr){
     var have = {}; cur.forEach(function(it){ if(it&&it.id!=null) have[it.id]=1; });
     var toAdd = (defaultArr||[]).filter(function(it){ return it&&it.id!=null && !have[it.id] && !tombSet[path+'\u00a7'+it.id]; });
     if (toAdd.length){
+      toAdd.forEach(function(r){ r._upd = 2; });
       state[stateKey][path] = cur.concat(toAdd);
       save(stateKey, state[stateKey]);
     }
@@ -2983,14 +3101,73 @@ function ieppStorageError(k, e){
   var t = Date.now(); if (t - __ieppQuotaTs < 30000) return; __ieppQuotaTs = t;
   try { if (typeof toast === 'function') toast('⚠ Stockage du navigateur saturé ou indisponible : « ' + k + ' » n\'a pas pu être enregistré localement. Faites une sauvegarde (Corbeille ▸ Sauvegarder) et libérez de l\'espace. L\'envoi au serveur continue.', 'error'); } catch(_){window.__ie&&__ie(_)}
 }
+/* ==================================================================
+   ENREGISTREMENT SANS RETOUR EN ARRIÈRE (26/12/2026)
+   La page garde les listes en mémoire. Si une synchro (ou un autre onglet) a changé la liste enregistrée entre-temps,
+   l'ancienne copie en mémoire ne doit plus l'écraser. On compare trois versions : celle que la page avait lue,
+   celle de l'écran, celle enregistrée maintenant :
+   - fiche non touchée à l'écran → la version enregistrée (corrigée ailleurs) est gardée ;
+   - fiche supprimée ailleurs et non touchée ici → elle ne revient pas ;
+   - fiche arrivée entre-temps → elle n'est pas prise pour une suppression ;
+   - fiche modifiée des deux côtés → champ par champ.
+   ================================================================== */
+var __SRC = new WeakMap(), __LAST = {};
+function ieppNu(k, o, autre){   /* contenu utile d'une fiche (sans les marques techniques ni les champs calculés) */
+  var c = {}; Object.keys(o).forEach(function(x){ if (x !== '_upd' && x !== '_sub' && x !== '_ft') c[x] = o[x]; });
+  if (k === 'ecoles'){ if (autre && (autre.typeEtab == null || c.typeEtab == null)) delete c.typeEtab; if (autre && (autre.entite == null || c.entite == null)) delete c.entite; if (c.localite == null && c.commune) c.localite = c.commune; if (c.code) c.code = String(c.code).trim().toUpperCase(); }
+  return c;
+}
+function ieppCanonJ(v){ return JSON.stringify(v, function(x, y){ if (y && typeof y === 'object' && !Array.isArray(y)){ var o = {}; Object.keys(y).sort().forEach(function(z){ o[z] = y[z]; }); return o; } return y; }); }
+function ieppMeme(k, a, b){ return ieppCanonJ(ieppNu(k, a, b)) === ieppCanonJ(ieppNu(k, b, a)); }
+function ieppListes(k, v){ if (Array.isArray(v)) return [['', v]]; if (RECORD_MERGE_OBJ[k] && isPlainObj(v)) return Object.keys(v).filter(function(p){ return Array.isArray(v[p]); }).map(function(p){ return [p, v[p]]; }); return []; }
+function ieppSuivi(k){ return k !== 'current_user' && k !== 'active_iepp' && !isTombstoneKey(k) && !/__(gtomb|ometa)$/.test(k); }
+function ieppSuivre(k, val, raw){
+  if (!ieppSuivi(k) || !val || typeof val !== 'object') return;
+  var s = { raw: raw }; __LAST[storeKey(k)] = s;
+  ieppListes(k, val).forEach(function(e){ e[1].forEach(function(r){ if (r && typeof r === 'object') __SRC.set(r, s); }); });
+}
+function ieppSansRetour(k, val){
+  if (!ieppSuivi(k) || !val || typeof val !== 'object') return val;
+  var L = ieppListes(k, val); if (!L.length && !Array.isArray(val)) return val;
+  var sk = storeKey(k), cur = localStorage.getItem(sk); if (cur == null) return val;
+  var S = new Set(); L.forEach(function(e){ e[1].forEach(function(r){ var s = r && typeof r === 'object' && __SRC.get(r); if (s) S.add(s); }); });
+  if (!S.size && __LAST[sk]) S.add(__LAST[sk]);
+  if (!S.size) return val;
+  var pareil = true; S.forEach(function(s){ if (s.raw !== cur) pareil = false; }); if (pareil) return val;
+  function idx(raw){ var m = {}, v = null; try { v = JSON.parse(raw); } catch(e){} ieppListes(k, v).forEach(function(e){ e[1].forEach(function(r){ m[e[0] + '\u00a7' + genericRecKey(r)] = r; }); }); return m; }
+  var C = idx(cur), O = new Map(), tous = []; S.forEach(function(s){ var m = s.raw === cur ? C : idx(s.raw); O.set(s, m); tous.push(m); });
+  function connu(c){ for (var i = tous.length - 1; i >= 0; i--) if (c in tous[i]) return tous[i][c]; }
+  var vus = {}, n = 0;
+  L.forEach(function(e){
+    var T = e[1];
+    for (var i = 0; i < T.length; i++){
+      var it = T[i]; if (!it || typeof it !== 'object') continue;
+      var c = e[0] + '\u00a7' + genericRecKey(it), av = C[c], src = __SRC.get(it), o = src ? O.get(src)[c] : connu(c); vus[c] = 1;
+      if (!o) continue;                                             /* fiche créée ici */
+      if (av){
+        if (ieppCanonJ(av) === ieppCanonJ(it)) continue;
+        if (ieppMeme(k, it, av)) { ['_upd','_sub','_ft'].forEach(function(x){ if (av[x] !== undefined) it[x] = av[x]; }); continue; }
+        if (ieppMeme(k, o, av)) continue;                           /* seule cette page l'a modifiée */
+        var touchee = !ieppMeme(k, it, o);
+        Object.keys(Object.assign({}, it, av)).forEach(function(x){ if (touchee && x[0] !== '_' && ieppCanonJ(it[x]) !== ieppCanonJ(o[x])) return; if (x in av) it[x] = av[x]; else delete it[x]; });
+        n++;
+      } else if (ieppMeme(k, it, o)) { T.splice(i--, 1); n++; }     /* supprimée ailleurs, non touchée ici */
+    }
+    Object.keys(C).forEach(function(c){ if (c.slice(0, e[0].length + 1) !== e[0] + '\u00a7' || vus[c]) return; if (connu(c) === undefined) { T.push(C[c]); n++; } });   /* arrivée entre-temps */
+  });
+  if (n) console.log('[Données] ' + k + ' : ' + n + ' fiche(s) plus récentes gardées');
+  return val;
+}
+window.ieppSansRetour = ieppSansRetour;
 function save(k, val) {
+  try { val = ieppSansRetour(k, val); } catch(e){ console.warn('ieppSansRetour', k, e); }
   try { val = ieppEnsureIds(k, val); } catch(e){ console.warn('ieppEnsureIds', e); }
   try { if (typeof recordMergeTrack === 'function') val = recordMergeTrack(k, val); } catch(e){ console.warn('recordMergeTrack', e); }
   try { if (typeof genericStampUpd === 'function') genericStampUpd(k, val); } catch(e){ console.warn('genericStampUpd', e); }
   try { if (typeof genericTombTrack === 'function') genericTombTrack(k, val); } catch(e){ console.warn('genericTombTrack', e); }
   try { if (typeof objMetaTrack === 'function') objMetaTrack(k, val); } catch(e){ console.warn('objMetaTrack', e); }
   try { if (typeof autoTrashTrack === 'function') autoTrashTrack(k, val); } catch(e){ console.warn('autoTrashTrack', e); }
-  try { localStorage.setItem(storeKey(k), JSON.stringify(val)); } catch(e){ console.error('save fail', e); try { ieppStorageError(k, e); } catch(_){window.__ie&&__ie(_)} }
+  try { var __j = JSON.stringify(val); localStorage.setItem(storeKey(k), __j); try { ieppSuivre(k, val, __j); } catch(e){window.__ie&&__ie(e)} } catch(e){ console.error('save fail', e); try { ieppStorageError(k, e); } catch(_){window.__ie&&__ie(_)} }
   try { delete __PREV[storeKey(k)]; } catch(e){window.__ie&&__ie(e)}
   try { if ((k==='ecoles'||k==='effectifs'||k==='elevesFichier') && typeof publishIeppStats==='function') publishIeppStats(); } catch(e){window.__ie&&__ie(e)}
   try { if (window.__cloudPush) return window.__cloudPush(storeKey(k), val); } catch(e){window.__ie&&__ie(e)}
@@ -3027,7 +3204,7 @@ function reloadScopedState() {
   const isPrimary = (activeScope === scopeSlug('IEPP TENGRELA'));
   SCOPED_STATE.forEach(([k, df]) => {
     let fallback;
-    try { fallback = isPrimary ? df() : emptyLike(k); } catch(e) { fallback = emptyLike(k); }
+    try { fallback = (isPrimary && (IeppPerimetre.complet() || (IeppPerimetre.garde(k) && !IeppPerimetre.filtree(k)))) ? df() : emptyLike(k); } catch(e) { fallback = emptyLike(k); }
     state[k] = load(k, fallback);
   });
   /* registres « fiche rentrée » : propres à chaque IEPP (jusqu'ici conservés en mémoire d'une IEPP à l'autre) */
@@ -3088,6 +3265,7 @@ function setActiveIepp(iepp) {
   }
   state.activeIepp = iepp;
   activeScope = scopeSlug(iepp);
+  try { IeppPerimetre.appliquer(); } catch(e){ console.warn('[périmètre]', e); }
   reloadScopedState();
   try { if (window.__cloudResyncScope && !(state.user && state.user.role === 'superadmin')) window.__cloudResyncScope(); } catch(e){window.__ie&&__ie(e)}   /* STABLE V1 : super administrateur = synchro manuelle */
 }
@@ -3554,7 +3732,7 @@ window.IeppSyncCore = (function(){
     if (r.statut === 404 || (r.j && r.j.code === 'PGRST202')) { try { localStorage.removeItem(SRV_K); } catch(e){window.__ie&&__ie(e)} return { mode:'absent' }; }   /* script non installé : ancien fonctionnement */
     if (!r.ok || !r.j || typeof r.j.ok !== 'boolean') return { mode:'erreur' };
     try { localStorage.setItem(SRV_K, '1'); } catch(e){window.__ie&&__ie(e)}
-    if (r.j.ok) { __jeton = r.j.jeton; __jetonVu = Date.now(); __attente = null; window.__ieppReco = false; IeppSession.maj({ jeton: __jeton }); }
+    __sansEchange = false; if (r.j.ok) { __jeton = r.j.jeton; __jetonVu = Date.now(); __attente = null; window.__ieppReco = false; IeppSession.maj({ jeton: __jeton }); }
     return Object.assign({ mode:'serveur' }, r.j);
   };
   window.__ieppJeton = function(j, acc, ref){ if (j) __jeton = j; if (acc) { __sbAccess = acc; __sbRefresh = ref; } };
@@ -3685,7 +3863,12 @@ window.IeppSyncCore = (function(){
   /* STABLE V1 : dernière valeur connue de chaque ligne du cloud — évite de RÉÉCRIRE (E/S disque Supabase) une valeur identique */
   var __lastCloud = {};
   function __ieppConflict(fullKey){ var e = new Error('Conflit de version : la donnée a été modifiée ailleurs (' + fullKey + ')'); e.code = 'IEPP_CONFLICT'; return e; }
-  async function restSet(fullKey, jsonStr){
+  var __gros = {};
+  function __grosRetenir(f, j){
+    if (typeof j === 'string' && j.length > 200000 && __tok[f] !== '__null__') { __gros[f] = { j:j, v:__tok[f], t:Date.now() }; setTimeout(function(){ if (__gros[f] && Date.now() - __gros[f].t >= 120000) delete __gros[f]; }, 121000); }
+    else delete __gros[f];
+  }
+  async function __restSet0(fullKey, jsonStr){
     var base = SUPABASE_URL + '/rest/v1/' + CLOUD_TABLE;
     var stamp = new Date(Date.now()).toISOString();
     if (window.__ieppNoCAS) {   /* interrupteur de secours : ancien comportement (upsert) */
@@ -3695,7 +3878,7 @@ window.IeppSyncCore = (function(){
       return true;
     }
     var tok = __tok[fullKey];
-    if (tok === undefined) { await restGet(fullKey); tok = __tok[fullKey]; }   /* jamais d'écriture sans avoir lu l'état courant */
+    if (tok === undefined) { await __restGet0(fullKey); tok = __tok[fullKey]; }   /* jamais d'écriture sans avoir lu l'état courant */
     var res;
     if (tok === '__absent__') {
       res = await restFetch(base + '?on_conflict=key&select=updated_at', {
@@ -3712,23 +3895,96 @@ window.IeppSyncCore = (function(){
     if (!Array.isArray(arr) || !arr.length) {
       /* Aucune ligne modifiée : soit un autre appareil est passé avant nous (conflit), soit une règle RLS refuse la mise à jour */
       var before = tok;
-      try { await restGet(fullKey); } catch(e){window.__ie&&__ie(e)}
+      try { await __restGet0(fullKey); } catch(e){window.__ie&&__ie(e)}
       if (__tok[fullKey] === before && before !== '__absent__') throw new Error('REST 403 permission denied (RLS : mise à jour refusée)');
       throw __ieppConflict(fullKey);
     }
     __tok[fullKey] = (arr[0].updated_at == null) ? '__null__' : String(arr[0].updated_at);
+    __grosRetenir(fullKey, jsonStr);
     return true;
   }
   var _keyIsJwt = /^eyJ/.test(SUPABASE_KEY);   /* true = ancienne clé JWT ; false = clé publiable sb_... */
+  /* CORRECTIF 26/12/2026 : mêmes fiches dans un ordre différent = rien à envoyer (avant : deux appareils se renvoyaient la même liste sans fin) */
+  function __memeContenu(a, b){
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length || a.length < 3) return false;
+    try {
+      var A = JSON.parse(a), B = JSON.parse(b);
+      if (!Array.isArray(A) || !Array.isArray(B)) return ieppCanonJ(A) === ieppCanonJ(B);
+      if (A.length !== B.length) return false;
+      var m = new Map(); A.forEach(function(x){ m.set(genericRecKey(x), x); });
+      if (m.size !== A.length) return false;
+      return B.every(function(y){ var x = m.get(genericRecKey(y)); return x !== undefined && (JSON.stringify(x) === JSON.stringify(y) || ieppCanonJ(x) === ieppCanonJ(y)); });
+    } catch(e){ return false; }
+  }
   async function sbSet(fullKey, jsonStr){
     var v0 = IeppSyncCore.ver(fullKey);
     var _lc = __lastCloud[fullKey];
-    if (_lc && _lc.j === jsonStr && Date.now() - _lc.t < 120000){ try { IeppSyncCore.okPush(fullKey, v0); } catch(_){window.__ie&&__ie(_)} return; }   /* valeur identique à celle du cloud : aucune écriture */
+    if (_lc && Date.now() - _lc.t < 120000 && (_lc.j === jsonStr || __memeContenu(_lc.j, jsonStr))){ try { IeppSyncCore.okPush(fullKey, v0); } catch(_){window.__ie&&__ie(_)} return; }   /* valeur identique à celle du cloud : aucune écriture */
     try {
       var p = sbSetRaw(fullKey, jsonStr); IeppSyncCore.track(p); await p;
       __lastCloud[fullKey] = { j: jsonStr, t: Date.now() };
       IeppSyncCore.okPush(fullKey, v0);
     } catch(e){ IeppSyncCore.fail(fullKey, e, 'push'); throw e; }
+  }
+  /* ---- PÉRIMÈTRE : échange d'une rubrique dont l'utilisateur ne possède qu'une partie ----
+     Base protégée : le serveur trie, fusionne et ne renvoie que le périmètre (quelques Ko).
+     Sinon : l'appareil lit la rubrique, n'y change que SES fiches et ne garde que son périmètre. */
+  var __sansEchange = false;
+  function cleFiltree(fullKey){
+    if (!state.user || state.user.guest) return null;
+    if (fullKey === storeKey('users')) return (__srv() && __jeton && !__sansEchange && state.user.role !== 'superadmin') ? 'users' : null;
+    if (IeppPerimetre.complet()) return null;
+    var pre = storeKey('x').slice(0,-1); if (fullKey.indexOf(pre) !== 0) return null;
+    var k = fullKey.slice(pre.length); return IeppPerimetre.filtree(k) ? k : null;
+  }
+  function tombesLocales(k){
+    try {
+      if (k === 'users') return [];
+      if (RECORD_MERGE[k]) return (JSON.parse(localStorage.getItem(storeKey(rmTombKey(k)))||'[]')||[]).filter(function(x){ return x && x.id!=null; }).map(function(x){ return { k:'id:'+x.id, at:x.at||0 }; });
+      return (JSON.parse(localStorage.getItem(storeKey(genericTombKey(k)))||'[]')||[]).filter(function(x){ return x && x.k!=null && gtombActive(x); }).map(function(x){ return { k:x.k, at:x.at }; });
+    } catch(e){ return []; }
+  }
+  async function echange(fullKey, k, lignes){
+    if (__srv() && __jeton && !__sansEchange){
+      var r = await __rpc('iepp_echange', { p_cle: fullKey, p_lignes: lignes, p_tombes: lignes ? tombesLocales(k) : null });
+      if (r.ok && r.j){ __tok[fullKey] = r.j.version == null ? '__absent__' : String(r.j.version); return r.j.lignes == null ? null : JSON.stringify(r.j.lignes); }
+      if (r.statut !== 404) throw new Error('échange ' + r.statut + ' ' + ((r.j && r.j.message) || ''));
+      __sansEchange = true;                                   /* ancien script de sécurité : méthode de l'appareil */
+      if (k === 'users') return lignes ? (await __restSet0(fullKey, JSON.stringify(lignes)), JSON.stringify(lignes)) : __restGet0(fullKey);
+    }
+    for (var essai = 0; ; essai++){
+      var brut = await __restGet0(fullKey), plein = brut ? JSON.parse(brut) : [];
+      if (!Array.isArray(plein)) return brut;
+      if (lignes){
+        var u = state.user, par = {}, morts = {}, chg = false;
+        lignes.forEach(function(x){ if (x) par[genericRecKey(x)] = x; });
+        tombesLocales(k).forEach(function(x){ morts[x.k] = x.at; });
+        var res = [];
+        plein.forEach(function(o){
+          var c = genericRecKey(o), x = par[c]; delete par[c];
+          if (!IeppPerimetre.visible(k, o, u)) { res.push(o); return; }
+          if (x && (+x._upd||0) >= (+(o&&o._upd)||0)) { if (JSON.stringify(x) !== JSON.stringify(o)) { chg = true; o = x; } }
+          else if (morts[c] && morts[c] >= (+(o&&o._upd)||0) && !x) { chg = true; return; }
+          res.push(o);
+        });
+        Object.keys(par).forEach(function(c){ var x = par[c]; if (IeppPerimetre.visible(k, x, u) && !(morts[c] >= (+x._upd||0) && morts[c])) { res.push(x); chg = true; } });
+        plein = res;
+        if (chg || brut == null) try { await __restSet0(fullKey, JSON.stringify(plein)); } catch(e){ if (e && e.code === 'IEPP_CONFLICT' && essai < 5) continue; throw e; }
+      }
+      return brut == null && !lignes ? null : JSON.stringify(IeppPerimetre.filtre(k, plein));
+    }
+  }
+  async function restSet(fullKey, jsonStr){
+    var k = cleFiltree(fullKey), L; if (!k) return __restSet0(fullKey, jsonStr);
+    L = JSON.parse(jsonStr); if (!Array.isArray(L)) return __restSet0(fullKey, jsonStr);
+    await echange(fullKey, k, L); return true;
+  }
+  async function restGet(fullKey){
+    var k = cleFiltree(fullKey); if (k) return echange(fullKey, k, null);
+    var r = await __restGet0(fullKey);
+    /* rubrique réécrite par le serveur (espaces ajoutés) : même forme que sur l'appareil, pour ne pas la croire modifiée */
+    if (r && /^[\[{]/.test(r) && /": /.test(r.slice(0,300))) { try { return JSON.stringify(JSON.parse(r)); } catch(e){} }
+    return r;
   }
   async function sbSetRaw(fullKey, jsonStr){
     /* Clé publiable (sb_...) : on passe DIRECTEMENT par REST (accès fiable via apikey).
@@ -4001,6 +4257,7 @@ window.IeppSyncCore = (function(){
   window.__cloudMergedPush = window.__cpsMergedPush;
   window.__iepCloudReady = function(){ return cloudReady; };
   window.__cloudPush = function(fullKey, val){
+    if (/^iepp_(current_user|active_iepp)$/.test(fullKey)) return Promise.resolve({queued:false, ok:true});   /* propre à l'appareil : ne part jamais en ligne */
     try { IeppSyncCore.touch(fullKey); } catch(_){window.__ie&&__ie(_)}   /* opération datée + operation_id, persistée tant que le serveur n'a pas confirmé */
     if (typeof navigator !== 'undefined' && navigator.onLine === false){
       /* STABLE V1 : pas d'Internet → la donnée reste enregistrée sur l'appareil et dans la file d'attente ; envoi dès le retour d'Internet */
@@ -4056,19 +4313,21 @@ window.IeppSyncCore = (function(){
   async function __pullAllCore(){
     if (!(await __accesPret())) return;
     setStatus('Synchronisation…', '#F4A261');
-    const toutes = keysForCurrentScope();
+    const toutes = keysForCurrentScope().filter(function(k){ if (IeppPerimetre.garde(k)) return true; try { return IeppSyncCore.ver(storeKey(k)) > 0; } catch(e){ return false; } });   /* périmètre de l'utilisateur + ce qu'il a lui-même saisi */
+    if (window.__ieppChange === undefined) window.__ieppChange = false;
     /* CORRECTIF 26/12/2026 : on demande d'abord au cloud la DATE de chaque rubrique (2 petites requêtes).
        Une rubrique inchangée en ligne ET sur l'appareil depuis la dernière synchro n'est plus relue. */
     var __idx = await __lireIndex();
     if (__idx && __jeton && !Object.keys(__idx).length) { __jetonVu = 0; if (!(await __accesPret())) return; }
     if (__idx && !__jeton && !Object.keys(__idx).length && await __sonder()) { if (state.user && !state.user.guest) __sessionFinie(); return; }   /* base protégée depuis peu : il faut se reconnecter */
     const keys = toutes.filter(function(k){
-      if (!__idx) return true; var f = storeKey(k), m = __memo()[f]; if (!m || m !== __sig(k, __idx)) return true;
+      if (!__idx) return true; var f = storeKey(k), m = __memo()[__mk(k)]; if (!m || m !== __sig(k, __idx)) return true;
       try { if (IeppSyncCore.ver(f)) IeppSyncCore.okPush(f, IeppSyncCore.ver(f)); } catch(e){window.__ie&&__ie(e)}   /* copie identique au cloud : rien n'attend */
       return false; });
     try { window.__ieppDerSynchro = { rubriques: toutes.length, traitees: keys.length, index: !!__idx }; } catch(e){window.__ie&&__ie(e)}
     await __parPaquets(keys, 8, async function(k){
-      const fullKey = storeKey(k);
+      const fullKey = storeKey(k), __av = localStorage.getItem(fullKey);
+      try {
       try { IeppSyncCore.pullBegin(fullKey); } catch(_){window.__ie&&__ie(_)}
       try {
         if (isUsersKey(fullKey)) { try { await usersPushChain; } catch(e){window.__ie&&__ie(e)} }
@@ -4159,6 +4418,7 @@ window.IeppSyncCore = (function(){
         }
         if (__idx) __retenir(k);
       } catch(e){ console.warn('[Cloud] sync clé échouée', fullKey, e); try { IeppSyncCore.fail(fullKey, e, 'pull'); } catch(_){window.__ie&&__ie(_)} }
+      } finally { if (localStorage.getItem(fullKey) !== __av) window.__ieppChange = true; }
     });
     if (__idx) __memoEcrire();
   }
@@ -4168,6 +4428,7 @@ window.IeppSyncCore = (function(){
     await Promise.all(Array.from({ length: Math.min(n, L.length) }, un));
   }
   var MEMO_K = 'iepp_sync_memo', __m = null;
+  function __mk(k){ return storeKey(k) + '#' + IeppPerimetre.marque(); }
   function __memo(){ if (!__m){ try { __m = JSON.parse(localStorage.getItem(MEMO_K)||'{}')||{}; } catch(e){ __m = {}; } } return __m; }
   function __memoEcrire(){ try { localStorage.setItem(MEMO_K, JSON.stringify(__memo())); } catch(e){window.__ie&&__ie(e)} }
   function __emp(s){ if (s == null) return '-'; var h = 2166136261, n = s.length; for (var i=0;i<n;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return n + '.' + (h>>>0).toString(36); }
@@ -4188,10 +4449,15 @@ window.IeppSyncCore = (function(){
       if (l == null || v === undefined || v === '__absent__' || !c || c.j !== l) return false;
       idx[f] = v; return true;
     });
-    if (bon) __memo()[storeKey(k)] = __sig(k, idx); else delete __memo()[storeKey(k)];
+    if (bon) __memo()[__mk(k)] = __sig(k, idx); else delete __memo()[__mk(k)];
   }
   async function __lireIndex(){
     try {
+      if (__srv() && __jeton && !__sansEchange){
+        var v = await withTimeout(__rpc('iepp_versions', { p_prefixe: storeKey('x').slice(0,-1) }), 15000, 'index');
+        if (v.ok && v.j) return v.j;
+        if (v.statut === 404) __sansEchange = true; else throw new Error('index ' + v.statut);
+      }
       var base = SUPABASE_URL + '/rest/v1/' + CLOUD_TABLE + '?select=key,updated_at&limit=1000&key=', pre = storeKey('x').slice(0,-1), idx = {};
       var gl = []; keysForCurrentScope().forEach(function(k){ if (GLOBAL_KEYS.has(k)) __liees(k).forEach(function(f){ gl.push(f); }); });
       var R = await Promise.all([ base + 'like.' + encodeURIComponent(pre) + '*', base + 'in.(' + gl.map(encodeURIComponent).join(',') + ')' ].map(async function(u){
@@ -4202,7 +4468,12 @@ window.IeppSyncCore = (function(){
     } catch(e){ console.warn('[Cloud] index indisponible — synchro complète', e); return null; }
   }
 
+  var __dejaVu = '';
   function refreshAfterPull(){
+    /* CORRECTIF 26/12/2026 : rien de nouveau dans la synchro → on ne recharge pas les données et on ne redessine pas la page */
+    var __q = activeScope + '|' + ((state.user && state.user.username) || '');
+    if (window.__ieppChange === false && __dejaVu === __q) { window.__ieppChange = undefined; return; }
+    __dejaVu = __q; window.__ieppChange = undefined;
     try { if (typeof reloadScopedState==='function') reloadScopedState(); } catch(e){window.__ie&&__ie(e)}
     ['users','drenaet','ieppRegistry','drenaetList','customServices','courrierMsg','courrierMatrice','pnapasForm','ieppStats']
       .forEach(function(k){ try { state[k] = load(k, state[k]); } catch(e){window.__ie&&__ie(e)} });
@@ -4354,15 +4625,22 @@ window.IeppSyncCore = (function(){
   /* Voie REST directe vers Supabase (indépendante du SDK/CDN) : sert de secours
      si le SDK ne charge pas — ex. un navigateur qui bloque le CDN. Nécessite seulement
      que le domaine Supabase soit joignable et la policy de lecture ouverte. */
-  async function restGet(fullKey){
+  async function __restGet0(fullKey){
     /* CORRECTIF : une lecture en erreur (réseau, 401, 500…) LÈVE une exception au lieu de renvoyer « null »
        (qui était interprété comme « le cloud est vide » et déclenchait une réécriture par la copie locale). */
+    var __g = __gros[fullKey];
+    if (__g && Date.now() - __g.t < 120000){
+      try { var rv = await restFetch(SUPABASE_URL + '/rest/v1/app_data?select=updated_at&key=eq.' + encodeURIComponent(fullKey), { headers: {} }); var av = rv.ok ? await rv.json() : [];
+        if (av[0] && av[0].updated_at != null && String(av[0].updated_at) === __g.v){ __tok[fullKey] = __g.v; return __g.j; } } catch(e){}
+      delete __gros[fullKey];
+    }
     var url = SUPABASE_URL + '/rest/v1/app_data?select=json,updated_at&key=eq.' + encodeURIComponent(fullKey);
     var res = await restFetch(url, { headers: {} });
     if (!res.ok) { var t = ''; try { t = (await res.text()).slice(0, 120); } catch(e){window.__ie&&__ie(e)} throw new Error('REST GET ' + res.status + (t ? ' ' + t : '')); }
     var arr = await res.json();
     if (Array.isArray(arr) && arr.length && arr[0]) {
       __tok[fullKey] = (arr[0].updated_at == null) ? '__null__' : String(arr[0].updated_at);
+      __grosRetenir(fullKey, arr[0].json);
       return arr[0].json != null ? arr[0].json : null;
     }
     __tok[fullKey] = '__absent__';
@@ -5950,7 +6228,7 @@ function ensureRegistryFromAccounts(){
       var key = nm.toUpperCase();
       if(key==="TOUTES") return;
       if(!have[key]){
-        var entry = { name:nm, code:"", drenaet:(u.drenaet && u.drenaet!=="TOUTES")?u.drenaet:"", actif:true, _upd:Date.now() };
+        var entry = { name:nm, code:"", drenaet:(u.drenaet && u.drenaet!=="TOUTES")?u.drenaet:"", actif:true, _upd:2 };
         reg.push(entry); have[key]=entry; changed = true;
       } else if(!have[key].drenaet && u.drenaet && u.drenaet!=="TOUTES"){
         have[key].drenaet = u.drenaet; have[key]._upd = Date.now(); changed = true;
@@ -6204,6 +6482,7 @@ function computeIeppTotals(){
 }
 function publishIeppStats(){
   try{
+    if (!IeppPerimetre.complet()) return;   /* totaux de l'IEPP : jamais calculés sur un périmètre partiel */
     var u = state.user||{};
     var iepp = String(u.iepp||'').trim();
     if(!iepp || iepp.toUpperCase()==='TOUTES') return;         /* seulement un compte rattaché à UNE IEPP */
@@ -30386,7 +30665,7 @@ if (!state.user || state.user.role !== 'superadmin') { if (typeof toast === 'fun
     var ecKey = KEY + scope + '_ecoles';
     var ecCur=null; try{ ecCur=JSON.parse(localStorage.getItem(ecKey)||'null'); }catch(e){window.__ie&&__ie(e)}
     if (!ecCur || !ecCur.length){
-      var SEED_EC = [{"id": "eyz01", "nom": "MATERNELLE YEZIMALA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz02", "nom": "EPP SAVAGNERE", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz03", "nom": "EPP SANAGA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz04", "nom": "EPP KOGORA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz05", "nom": "EPP YEZIMALA 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz06", "nom": "EPP YEZIMALA 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz07", "nom": "EPP YEZIMALA 1 (bis)", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz08", "nom": "MATERNELLE SEPINGO", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz09", "nom": "EPP SAVAGNERE (Sapli-Sepingo)", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz10", "nom": "EPP SAPLI 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz11", "nom": "EPP SAPLI 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz12", "nom": "EPP SAPLI 3", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz13", "nom": "EPP SAPLI 4", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz14", "nom": "EPP SEPINGO 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz15", "nom": "EPP SEPINGO 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz16", "nom": "EPP SEPINGO 3", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz17", "nom": "MATERNELLE GANKRO", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz18", "nom": "EPP GANKRO 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz19", "nom": "EPP GANKRO 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz20", "nom": "EPP DJOBRI", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz21", "nom": "EPP AMPOUNOU", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz22", "nom": "EPP BEREDA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz23", "nom": "EPP WANGALE", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz24", "nom": "EPP DAGBOLOYO", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}];
+      var SEED_EC = [{"id": "eyz01", "nom": "MATERNELLE YEZIMALA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz02", "nom": "EPP SAVAGNERE", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz03", "nom": "EPP SANAGA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz04", "nom": "EPP KOGORA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz05", "nom": "EPP YEZIMALA 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz06", "nom": "EPP YEZIMALA 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz07", "nom": "EPP YEZIMALA 1 (bis)", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "YEZIMALA"}, {"id": "eyz08", "nom": "MATERNELLE SEPINGO", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz09", "nom": "EPP SAVAGNERE (Sapli-Sepingo)", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz10", "nom": "EPP SAPLI 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz11", "nom": "EPP SAPLI 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz12", "nom": "EPP SAPLI 3", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz13", "nom": "EPP SAPLI 4", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz14", "nom": "EPP SEPINGO 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz15", "nom": "EPP SEPINGO 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz16", "nom": "EPP SEPINGO 3", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "SAPLI-SEPINGO"}, {"id": "eyz17", "nom": "MATERNELLE GANKRO", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz18", "nom": "EPP GANKRO 1", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz19", "nom": "EPP GANKRO 2", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz20", "nom": "EPP DJOBRI", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz21", "nom": "EPP AMPOUNOU", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz22", "nom": "EPP BEREDA", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz23", "nom": "EPP WANGALE", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}, {"id": "eyz24", "nom": "EPP DAGBOLOYO", "code": "", "commune": "", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public", "secteur": "GANKRO"}].map(function(r){ r._upd = 1; return r; });
       localStorage.setItem(ecKey, JSON.stringify(completerClassesEcoles(SEED_EC)));
       if (window.__cloudPush){ try{ window.__cloudPush(ecKey, SEED_EC); }catch(e){window.__ie&&__ie(e)} }
     }
@@ -30395,7 +30674,7 @@ if (!state.user || state.user.role !== 'superadmin') { if (typeof toast === 'fun
     var cpKey = KEY + scope + '_cppp';
     var cpCur=null; try{ cpCur=JSON.parse(localStorage.getItem(cpKey)||'null'); }catch(e){window.__ie&&__ie(e)}
     if (!cpCur || !cpCur.length){
-      var SEED_CP = [{"id": "cpyz1", "nom": "(à renseigner)", "fonction": "CPS", "tel": "", "email": "", "secteurs": ["YEZIMALA"]}, {"id": "cpyz2", "nom": "(à renseigner)", "fonction": "CPS", "tel": "", "email": "", "secteurs": ["SAPLI-SEPINGO"]}, {"id": "cpyz3", "nom": "(à renseigner)", "fonction": "CPS", "tel": "", "email": "", "secteurs": ["GANKRO"]}];
+      var SEED_CP = [{"id": "cpyz1", "nom": "(à renseigner)", "fonction": "CPS", "tel": "", "email": "", "secteurs": ["YEZIMALA"]}, {"id": "cpyz2", "nom": "(à renseigner)", "fonction": "CPS", "tel": "", "email": "", "secteurs": ["SAPLI-SEPINGO"]}, {"id": "cpyz3", "nom": "(à renseigner)", "fonction": "CPS", "tel": "", "email": "", "secteurs": ["GANKRO"]}].map(function(r){ r._upd = 1; return r; });
       localStorage.setItem(cpKey, JSON.stringify(SEED_CP));
       if (window.__cloudPush){ try{ window.__cloudPush(cpKey, SEED_CP); }catch(e){window.__ie&&__ie(e)} }
     }
@@ -30509,7 +30788,7 @@ function completerClassesEcoles(arr){
     var ecKey = KEY + scope + '_ecoles';
     var ecCur=null; try{ ecCur=JSON.parse(localStorage.getItem(ecKey)||'null'); }catch(e){window.__ie&&__ie(e)}
     if (!ecCur || !ecCur.length){
-      var SEED_EC = [{"id": "E25094943", "nom": "PRESCOLAIRE BAD LANVIARA DE FERKESSEDOUGOU", "code": "E25094943", "commune": "ferkessedougou", "directeur": "", "effectif": 370, "classes": 0, "statut": "Public"}, {"id": "E25093835", "nom": "EPP 2 DE NAMBONKAHA", "code": "E25093835", "commune": "ferkessedougou", "directeur": "", "effectif": 368, "classes": 0, "statut": "Public"}, {"id": "E18048093", "nom": "EPP 2 DE DEKOKAHA", "code": "E18048093", "commune": "ferkessedougou", "directeur": "", "effectif": 320, "classes": 0, "statut": "Public"}, {"id": "E18048089", "nom": "EPP TEPOGOVOGO", "code": "E18048089", "commune": "ferkessedougou", "directeur": "", "effectif": 312, "classes": 0, "statut": "Public"}, {"id": "E12438891", "nom": "EPC MEGAMIXTE 3 DE FERKESSEDOUGOU", "code": "E12438891", "commune": "ferkessedougou", "directeur": "", "effectif": 298, "classes": 0, "statut": "Privé"}, {"id": "E11960711", "nom": "EPP MOSSIBOUGOU", "code": "E11960711", "commune": "ferkessedougou", "directeur": "", "effectif": 290, "classes": 0, "statut": "Public"}, {"id": "E11960707", "nom": "EPP BAD LANVIARA 3", "code": "E11960707", "commune": "ferkessedougou", "directeur": "", "effectif": 284, "classes": 0, "statut": "Public"}, {"id": "E11960703", "nom": "EPP DIALLO NOUHOUN 3", "code": "E11960703", "commune": "ferkessedougou", "directeur": "", "effectif": 271, "classes": 0, "statut": "Public"}, {"id": "E11960699", "nom": "EPP BAD DOUANE 3", "code": "E11960699", "commune": "ferkessedougou", "directeur": "", "effectif": 270, "classes": 0, "statut": "Public"}, {"id": "E021879", "nom": "EPP NAGNINNIGUEVOGO", "code": "E021879", "commune": "ferkessedougou", "directeur": "", "effectif": 232, "classes": 0, "statut": "Public"}, {"id": "E021875", "nom": "EPP SEPENEDIOKAHA 2", "code": "E021875", "commune": "ferkessedougou", "directeur": "", "effectif": 231, "classes": 0, "statut": "Public"}, {"id": "E020301", "nom": "EPC FIRDAOUSS", "code": "E020301", "commune": "ferkessedougou", "directeur": "", "effectif": 231, "classes": 0, "statut": "Privé"}, {"id": "E019821", "nom": "EPP GNINWELIVOGO", "code": "E019821", "commune": "ferkessedougou", "directeur": "", "effectif": 226, "classes": 0, "statut": "Public"}, {"id": "E018726", "nom": "EPP BROMAKOTE 3", "code": "E018726", "commune": "ferkessedougou", "directeur": "", "effectif": 222, "classes": 0, "statut": "Public"}, {"id": "E018335", "nom": "EPP SODESUCRE B2", "code": "E018335", "commune": "ferkessedougou", "directeur": "", "effectif": 219, "classes": 0, "statut": "Public"}, {"id": "E017927", "nom": "EPP PISSANKAHA", "code": "E017927", "commune": "ferkessedougou", "directeur": "", "effectif": 210, "classes": 0, "statut": "Public"}, {"id": "E017714", "nom": "EPP TOGONIERE", "code": "E017714", "commune": "ferkessedougou", "directeur": "", "effectif": 209, "classes": 0, "statut": "Public"}, {"id": "E017702", "nom": "EPC SAINTE TRINITE", "code": "E017702", "commune": "ferkessedougou", "directeur": "", "effectif": 186, "classes": 0, "statut": "Privé"}, {"id": "E016028", "nom": "ASAHADATOUL  ABADIYATE  FRANCO- ARABE", "code": "E016028", "commune": "ferkessedougou", "directeur": "", "effectif": 172, "classes": 0, "statut": "Privé"}, {"id": "E015957", "nom": "EPP WORSIONTCHAKAHA", "code": "E015957", "commune": "ferkessedougou", "directeur": "", "effectif": 164, "classes": 0, "statut": "Public"}, {"id": "E015956", "nom": "EPP BROMAKOTE EXTENSION 3", "code": "E015956", "commune": "ferkessedougou", "directeur": "", "effectif": 158, "classes": 0, "statut": "Public"}, {"id": "E015955", "nom": "EPP BAD LANVIARA 2", "code": "E015955", "commune": "ferkessedougou", "directeur": "", "effectif": 152, "classes": 0, "statut": "Public"}, {"id": "E015933", "nom": "EPP TATIENVOGO", "code": "E015933", "commune": "ferkessedougou", "directeur": "", "effectif": 148, "classes": 0, "statut": "Public"}, {"id": "E015932", "nom": "EPP TANTCHINVOGO", "code": "E015932", "commune": "ferkessedougou", "directeur": "", "effectif": 136, "classes": 0, "statut": "Public"}, {"id": "E015931", "nom": "EPP TANDOVOGO", "code": "E015931", "commune": "ferkessedougou", "directeur": "", "effectif": 136, "classes": 0, "statut": "Public"}, {"id": "E015929", "nom": "EPP SIENTCHO", "code": "E015929", "commune": "ferkessedougou", "directeur": "", "effectif": 134, "classes": 0, "statut": "Public"}, {"id": "E015925", "nom": "EPP PEDJOUVOGO", "code": "E015925", "commune": "ferkessedougou", "directeur": "", "effectif": 134, "classes": 0, "statut": "Public"}, {"id": "E015924", "nom": "EPP NIENAWONKAHA", "code": "E015924", "commune": "ferkessedougou", "directeur": "", "effectif": 119, "classes": 0, "statut": "Public"}, {"id": "E015923", "nom": "EPP NIANGBAKAHA", "code": "E015923", "commune": "ferkessedougou", "directeur": "", "effectif": 105, "classes": 0, "statut": "Public"}, {"id": "E015922", "nom": "EPP NAWOVOGO", "code": "E015922", "commune": "ferkessedougou", "directeur": "", "effectif": 101, "classes": 0, "statut": "Public"}, {"id": "E015921", "nom": "EPP NAWOHO", "code": "E015921", "commune": "ferkessedougou", "directeur": "", "effectif": 96, "classes": 0, "statut": "Public"}, {"id": "E015920", "nom": "EPP NAGBINNINVOGO", "code": "E015920", "commune": "ferkessedougou", "directeur": "", "effectif": 96, "classes": 0, "statut": "Public"}, {"id": "E015919", "nom": "EPP LIAVOGO", "code": "E015919", "commune": "ferkessedougou", "directeur": "", "effectif": 84, "classes": 0, "statut": "Public"}, {"id": "E015912", "nom": "EPP KAPISSORIVOGO", "code": "E015912", "commune": "ferkessedougou", "directeur": "", "effectif": 79, "classes": 0, "statut": "Public"}, {"id": "E015904", "nom": "EPP FANGASSIKAHA", "code": "E015904", "commune": "ferkessedougou", "directeur": "", "effectif": 76, "classes": 0, "statut": "Public"}, {"id": "E015903", "nom": "EPP DOULAMAKAHA", "code": "E015903", "commune": "ferkessedougou", "directeur": "", "effectif": 75, "classes": 0, "statut": "Public"}, {"id": "E015900", "nom": "EPP DALAVOGO", "code": "E015900", "commune": "ferkessedougou", "directeur": "", "effectif": 66, "classes": 0, "statut": "Public"}, {"id": "E015898", "nom": "EPP ALPHAVOGO", "code": "E015898", "commune": "ferkessedougou", "directeur": "", "effectif": 63, "classes": 0, "statut": "Public"}, {"id": "E015896", "nom": "EPP ABOUVOGO", "code": "E015896", "commune": "ferkessedougou", "directeur": "", "effectif": 63, "classes": 0, "statut": "Public"}, {"id": "E013924", "nom": "EPP MIDJERI", "code": "E013924", "commune": "ferkessedougou", "directeur": "", "effectif": 62, "classes": 0, "statut": "Public"}, {"id": "E006250", "nom": "EPP SOGNONON", "code": "E006250", "commune": "ferkessedougou", "directeur": "", "effectif": 60, "classes": 0, "statut": "Public"}, {"id": "E006248", "nom": "EPV MADARASSA ZAHARA", "code": "E006248", "commune": "ferkessedougou", "directeur": "", "effectif": 60, "classes": 0, "statut": "Privé"}, {"id": "E006247", "nom": "EPV ECOLE POUR EDUCATION ISLAMIQUE", "code": "E006247", "commune": "ferkessedougou", "directeur": "", "effectif": 57, "classes": 0, "statut": "Privé"}, {"id": "E006245", "nom": "EPP KIDOUDENIVOGO", "code": "E006245", "commune": "ferkessedougou", "directeur": "", "effectif": 57, "classes": 0, "statut": "Public"}, {"id": "E006243", "nom": "EPP SANGOPARI", "code": "E006243", "commune": "ferkessedougou", "directeur": "", "effectif": 55, "classes": 0, "statut": "Public"}, {"id": "E006241", "nom": "EPP FERKE DOUANE 2", "code": "E006241", "commune": "ferkessedougou", "directeur": "", "effectif": 54, "classes": 0, "statut": "Public"}, {"id": "E006239", "nom": "EPP ZINDEL 2", "code": "E006239", "commune": "ferkessedougou", "directeur": "", "effectif": 51, "classes": 0, "statut": "Public"}, {"id": "E006199", "nom": "EPP SODEFEL", "code": "E006199", "commune": "ferkessedougou", "directeur": "", "effectif": 45, "classes": 0, "statut": "Public"}, {"id": "E006197", "nom": "EPV SABILOU-FALAH", "code": "E006197", "commune": "ferkessedougou", "directeur": "", "effectif": 45, "classes": 0, "statut": "Privé"}, {"id": "E006196", "nom": "EPV MEGAMIXTE 1", "code": "E006196", "commune": "ferkessedougou", "directeur": "", "effectif": 42, "classes": 0, "statut": "Privé"}, {"id": "E006195", "nom": "EPV LA VOIE DE LA PIETE", "code": "E006195", "commune": "ferkessedougou", "directeur": "", "effectif": 42, "classes": 0, "statut": "Privé"}, {"id": "E006193", "nom": "EPV BAPTISTE FERKE", "code": "E006193", "commune": "ferkessedougou", "directeur": "", "effectif": 40, "classes": 0, "statut": "Privé"}, {"id": "E006192", "nom": "EPV HILAL", "code": "E006192", "commune": "ferkessedougou", "directeur": "", "effectif": 39, "classes": 0, "statut": "Privé"}, {"id": "E006191", "nom": "EPP ZINDEL", "code": "E006191", "commune": "ferkessedougou", "directeur": "", "effectif": 33, "classes": 0, "statut": "Public"}, {"id": "E006189", "nom": "EPP TOUPLEVOGO", "code": "E006189", "commune": "ferkessedougou", "directeur": "", "effectif": 11, "classes": 0, "statut": "Public"}, {"id": "E006187", "nom": "EPP TIEGBE", "code": "E006187", "commune": "ferkessedougou", "directeur": "", "effectif": 6, "classes": 0, "statut": "Public"}, {"id": "E006186", "nom": "EPP TIASSANAKAHA", "code": "E006186", "commune": "ferkessedougou", "directeur": "", "effectif": 3, "classes": 0, "statut": "Public"}, {"id": "E006177", "nom": "EPP SIERELOVOGO", "code": "E006177", "commune": "ferkessedougou", "directeur": "", "effectif": 2, "classes": 0, "statut": "Public"}, {"id": "E006176", "nom": "EPP SEPENEDIOKAHA", "code": "E006176", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006170", "nom": "EPP POGONISSONKAHA", "code": "E006170", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006169", "nom": "EPP NANIEVOGO", "code": "E006169", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006168", "nom": "EPP NAMBONKAHA", "code": "E006168", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006165", "nom": "EPP NAMBEGUEVOGO", "code": "E006165", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006164", "nom": "EPP MOMIRASSO", "code": "E006164", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006156", "nom": "EPP KOUSSOUROUKAHA", "code": "E006156", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006152", "nom": "EPP KONGODJAN", "code": "E006152", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006150", "nom": "EPP KIBETCHIRGUEVOGO", "code": "E006150", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006147", "nom": "EPP KAKPOVOGO", "code": "E006147", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006146", "nom": "EPP GNOMBOVOGO", "code": "E006146", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006143", "nom": "EPP FERKE DOUANE", "code": "E006143", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006134", "nom": "EPP DETIKAHA", "code": "E006134", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006133", "nom": "EPP DEKOKAHA", "code": "E006133", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006132", "nom": "EPP BROMAKOTE EXTENTION 1", "code": "E006132", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006131", "nom": "EPP BROMAKOTE EXTENSION 2", "code": "E006131", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006130", "nom": "EPP BROMAKOTE 3", "code": "E006130", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006129", "nom": "EPP BROMAKOTE 2", "code": "E006129", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006128", "nom": "EPP BROMAKOTE 1", "code": "E006128", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006127", "nom": "EPP BAD-LANVIARA", "code": "E006127", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006126", "nom": "EPP BAD DOUANE 2", "code": "E006126", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006124", "nom": "EPC FERKE-FILLES", "code": "E006124", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Privé"}, {"id": "E006123", "nom": "EPC FERKE GARCONS", "code": "E006123", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Privé"}, {"id": "E006122", "nom": "EC WATCHINVOGO", "code": "E006122", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006121", "nom": "EC TCHINLOVOGO", "code": "E006121", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006114", "nom": "EPP POULO", "code": "E006114", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006113", "nom": "EPP BAD DOUANE", "code": "E006113", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006110", "nom": "EPP DOUDOUVOGO", "code": "E006110", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}];
+      var SEED_EC = [{"id": "E25094943", "nom": "PRESCOLAIRE BAD LANVIARA DE FERKESSEDOUGOU", "code": "E25094943", "commune": "ferkessedougou", "directeur": "", "effectif": 370, "classes": 0, "statut": "Public"}, {"id": "E25093835", "nom": "EPP 2 DE NAMBONKAHA", "code": "E25093835", "commune": "ferkessedougou", "directeur": "", "effectif": 368, "classes": 0, "statut": "Public"}, {"id": "E18048093", "nom": "EPP 2 DE DEKOKAHA", "code": "E18048093", "commune": "ferkessedougou", "directeur": "", "effectif": 320, "classes": 0, "statut": "Public"}, {"id": "E18048089", "nom": "EPP TEPOGOVOGO", "code": "E18048089", "commune": "ferkessedougou", "directeur": "", "effectif": 312, "classes": 0, "statut": "Public"}, {"id": "E12438891", "nom": "EPC MEGAMIXTE 3 DE FERKESSEDOUGOU", "code": "E12438891", "commune": "ferkessedougou", "directeur": "", "effectif": 298, "classes": 0, "statut": "Privé"}, {"id": "E11960711", "nom": "EPP MOSSIBOUGOU", "code": "E11960711", "commune": "ferkessedougou", "directeur": "", "effectif": 290, "classes": 0, "statut": "Public"}, {"id": "E11960707", "nom": "EPP BAD LANVIARA 3", "code": "E11960707", "commune": "ferkessedougou", "directeur": "", "effectif": 284, "classes": 0, "statut": "Public"}, {"id": "E11960703", "nom": "EPP DIALLO NOUHOUN 3", "code": "E11960703", "commune": "ferkessedougou", "directeur": "", "effectif": 271, "classes": 0, "statut": "Public"}, {"id": "E11960699", "nom": "EPP BAD DOUANE 3", "code": "E11960699", "commune": "ferkessedougou", "directeur": "", "effectif": 270, "classes": 0, "statut": "Public"}, {"id": "E021879", "nom": "EPP NAGNINNIGUEVOGO", "code": "E021879", "commune": "ferkessedougou", "directeur": "", "effectif": 232, "classes": 0, "statut": "Public"}, {"id": "E021875", "nom": "EPP SEPENEDIOKAHA 2", "code": "E021875", "commune": "ferkessedougou", "directeur": "", "effectif": 231, "classes": 0, "statut": "Public"}, {"id": "E020301", "nom": "EPC FIRDAOUSS", "code": "E020301", "commune": "ferkessedougou", "directeur": "", "effectif": 231, "classes": 0, "statut": "Privé"}, {"id": "E019821", "nom": "EPP GNINWELIVOGO", "code": "E019821", "commune": "ferkessedougou", "directeur": "", "effectif": 226, "classes": 0, "statut": "Public"}, {"id": "E018726", "nom": "EPP BROMAKOTE 3", "code": "E018726", "commune": "ferkessedougou", "directeur": "", "effectif": 222, "classes": 0, "statut": "Public"}, {"id": "E018335", "nom": "EPP SODESUCRE B2", "code": "E018335", "commune": "ferkessedougou", "directeur": "", "effectif": 219, "classes": 0, "statut": "Public"}, {"id": "E017927", "nom": "EPP PISSANKAHA", "code": "E017927", "commune": "ferkessedougou", "directeur": "", "effectif": 210, "classes": 0, "statut": "Public"}, {"id": "E017714", "nom": "EPP TOGONIERE", "code": "E017714", "commune": "ferkessedougou", "directeur": "", "effectif": 209, "classes": 0, "statut": "Public"}, {"id": "E017702", "nom": "EPC SAINTE TRINITE", "code": "E017702", "commune": "ferkessedougou", "directeur": "", "effectif": 186, "classes": 0, "statut": "Privé"}, {"id": "E016028", "nom": "ASAHADATOUL  ABADIYATE  FRANCO- ARABE", "code": "E016028", "commune": "ferkessedougou", "directeur": "", "effectif": 172, "classes": 0, "statut": "Privé"}, {"id": "E015957", "nom": "EPP WORSIONTCHAKAHA", "code": "E015957", "commune": "ferkessedougou", "directeur": "", "effectif": 164, "classes": 0, "statut": "Public"}, {"id": "E015956", "nom": "EPP BROMAKOTE EXTENSION 3", "code": "E015956", "commune": "ferkessedougou", "directeur": "", "effectif": 158, "classes": 0, "statut": "Public"}, {"id": "E015955", "nom": "EPP BAD LANVIARA 2", "code": "E015955", "commune": "ferkessedougou", "directeur": "", "effectif": 152, "classes": 0, "statut": "Public"}, {"id": "E015933", "nom": "EPP TATIENVOGO", "code": "E015933", "commune": "ferkessedougou", "directeur": "", "effectif": 148, "classes": 0, "statut": "Public"}, {"id": "E015932", "nom": "EPP TANTCHINVOGO", "code": "E015932", "commune": "ferkessedougou", "directeur": "", "effectif": 136, "classes": 0, "statut": "Public"}, {"id": "E015931", "nom": "EPP TANDOVOGO", "code": "E015931", "commune": "ferkessedougou", "directeur": "", "effectif": 136, "classes": 0, "statut": "Public"}, {"id": "E015929", "nom": "EPP SIENTCHO", "code": "E015929", "commune": "ferkessedougou", "directeur": "", "effectif": 134, "classes": 0, "statut": "Public"}, {"id": "E015925", "nom": "EPP PEDJOUVOGO", "code": "E015925", "commune": "ferkessedougou", "directeur": "", "effectif": 134, "classes": 0, "statut": "Public"}, {"id": "E015924", "nom": "EPP NIENAWONKAHA", "code": "E015924", "commune": "ferkessedougou", "directeur": "", "effectif": 119, "classes": 0, "statut": "Public"}, {"id": "E015923", "nom": "EPP NIANGBAKAHA", "code": "E015923", "commune": "ferkessedougou", "directeur": "", "effectif": 105, "classes": 0, "statut": "Public"}, {"id": "E015922", "nom": "EPP NAWOVOGO", "code": "E015922", "commune": "ferkessedougou", "directeur": "", "effectif": 101, "classes": 0, "statut": "Public"}, {"id": "E015921", "nom": "EPP NAWOHO", "code": "E015921", "commune": "ferkessedougou", "directeur": "", "effectif": 96, "classes": 0, "statut": "Public"}, {"id": "E015920", "nom": "EPP NAGBINNINVOGO", "code": "E015920", "commune": "ferkessedougou", "directeur": "", "effectif": 96, "classes": 0, "statut": "Public"}, {"id": "E015919", "nom": "EPP LIAVOGO", "code": "E015919", "commune": "ferkessedougou", "directeur": "", "effectif": 84, "classes": 0, "statut": "Public"}, {"id": "E015912", "nom": "EPP KAPISSORIVOGO", "code": "E015912", "commune": "ferkessedougou", "directeur": "", "effectif": 79, "classes": 0, "statut": "Public"}, {"id": "E015904", "nom": "EPP FANGASSIKAHA", "code": "E015904", "commune": "ferkessedougou", "directeur": "", "effectif": 76, "classes": 0, "statut": "Public"}, {"id": "E015903", "nom": "EPP DOULAMAKAHA", "code": "E015903", "commune": "ferkessedougou", "directeur": "", "effectif": 75, "classes": 0, "statut": "Public"}, {"id": "E015900", "nom": "EPP DALAVOGO", "code": "E015900", "commune": "ferkessedougou", "directeur": "", "effectif": 66, "classes": 0, "statut": "Public"}, {"id": "E015898", "nom": "EPP ALPHAVOGO", "code": "E015898", "commune": "ferkessedougou", "directeur": "", "effectif": 63, "classes": 0, "statut": "Public"}, {"id": "E015896", "nom": "EPP ABOUVOGO", "code": "E015896", "commune": "ferkessedougou", "directeur": "", "effectif": 63, "classes": 0, "statut": "Public"}, {"id": "E013924", "nom": "EPP MIDJERI", "code": "E013924", "commune": "ferkessedougou", "directeur": "", "effectif": 62, "classes": 0, "statut": "Public"}, {"id": "E006250", "nom": "EPP SOGNONON", "code": "E006250", "commune": "ferkessedougou", "directeur": "", "effectif": 60, "classes": 0, "statut": "Public"}, {"id": "E006248", "nom": "EPV MADARASSA ZAHARA", "code": "E006248", "commune": "ferkessedougou", "directeur": "", "effectif": 60, "classes": 0, "statut": "Privé"}, {"id": "E006247", "nom": "EPV ECOLE POUR EDUCATION ISLAMIQUE", "code": "E006247", "commune": "ferkessedougou", "directeur": "", "effectif": 57, "classes": 0, "statut": "Privé"}, {"id": "E006245", "nom": "EPP KIDOUDENIVOGO", "code": "E006245", "commune": "ferkessedougou", "directeur": "", "effectif": 57, "classes": 0, "statut": "Public"}, {"id": "E006243", "nom": "EPP SANGOPARI", "code": "E006243", "commune": "ferkessedougou", "directeur": "", "effectif": 55, "classes": 0, "statut": "Public"}, {"id": "E006241", "nom": "EPP FERKE DOUANE 2", "code": "E006241", "commune": "ferkessedougou", "directeur": "", "effectif": 54, "classes": 0, "statut": "Public"}, {"id": "E006239", "nom": "EPP ZINDEL 2", "code": "E006239", "commune": "ferkessedougou", "directeur": "", "effectif": 51, "classes": 0, "statut": "Public"}, {"id": "E006199", "nom": "EPP SODEFEL", "code": "E006199", "commune": "ferkessedougou", "directeur": "", "effectif": 45, "classes": 0, "statut": "Public"}, {"id": "E006197", "nom": "EPV SABILOU-FALAH", "code": "E006197", "commune": "ferkessedougou", "directeur": "", "effectif": 45, "classes": 0, "statut": "Privé"}, {"id": "E006196", "nom": "EPV MEGAMIXTE 1", "code": "E006196", "commune": "ferkessedougou", "directeur": "", "effectif": 42, "classes": 0, "statut": "Privé"}, {"id": "E006195", "nom": "EPV LA VOIE DE LA PIETE", "code": "E006195", "commune": "ferkessedougou", "directeur": "", "effectif": 42, "classes": 0, "statut": "Privé"}, {"id": "E006193", "nom": "EPV BAPTISTE FERKE", "code": "E006193", "commune": "ferkessedougou", "directeur": "", "effectif": 40, "classes": 0, "statut": "Privé"}, {"id": "E006192", "nom": "EPV HILAL", "code": "E006192", "commune": "ferkessedougou", "directeur": "", "effectif": 39, "classes": 0, "statut": "Privé"}, {"id": "E006191", "nom": "EPP ZINDEL", "code": "E006191", "commune": "ferkessedougou", "directeur": "", "effectif": 33, "classes": 0, "statut": "Public"}, {"id": "E006189", "nom": "EPP TOUPLEVOGO", "code": "E006189", "commune": "ferkessedougou", "directeur": "", "effectif": 11, "classes": 0, "statut": "Public"}, {"id": "E006187", "nom": "EPP TIEGBE", "code": "E006187", "commune": "ferkessedougou", "directeur": "", "effectif": 6, "classes": 0, "statut": "Public"}, {"id": "E006186", "nom": "EPP TIASSANAKAHA", "code": "E006186", "commune": "ferkessedougou", "directeur": "", "effectif": 3, "classes": 0, "statut": "Public"}, {"id": "E006177", "nom": "EPP SIERELOVOGO", "code": "E006177", "commune": "ferkessedougou", "directeur": "", "effectif": 2, "classes": 0, "statut": "Public"}, {"id": "E006176", "nom": "EPP SEPENEDIOKAHA", "code": "E006176", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006170", "nom": "EPP POGONISSONKAHA", "code": "E006170", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006169", "nom": "EPP NANIEVOGO", "code": "E006169", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006168", "nom": "EPP NAMBONKAHA", "code": "E006168", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006165", "nom": "EPP NAMBEGUEVOGO", "code": "E006165", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006164", "nom": "EPP MOMIRASSO", "code": "E006164", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006156", "nom": "EPP KOUSSOUROUKAHA", "code": "E006156", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006152", "nom": "EPP KONGODJAN", "code": "E006152", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006150", "nom": "EPP KIBETCHIRGUEVOGO", "code": "E006150", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006147", "nom": "EPP KAKPOVOGO", "code": "E006147", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006146", "nom": "EPP GNOMBOVOGO", "code": "E006146", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006143", "nom": "EPP FERKE DOUANE", "code": "E006143", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006134", "nom": "EPP DETIKAHA", "code": "E006134", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006133", "nom": "EPP DEKOKAHA", "code": "E006133", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006132", "nom": "EPP BROMAKOTE EXTENTION 1", "code": "E006132", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006131", "nom": "EPP BROMAKOTE EXTENSION 2", "code": "E006131", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006130", "nom": "EPP BROMAKOTE 3", "code": "E006130", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006129", "nom": "EPP BROMAKOTE 2", "code": "E006129", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006128", "nom": "EPP BROMAKOTE 1", "code": "E006128", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006127", "nom": "EPP BAD-LANVIARA", "code": "E006127", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006126", "nom": "EPP BAD DOUANE 2", "code": "E006126", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006124", "nom": "EPC FERKE-FILLES", "code": "E006124", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Privé"}, {"id": "E006123", "nom": "EPC FERKE GARCONS", "code": "E006123", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Privé"}, {"id": "E006122", "nom": "EC WATCHINVOGO", "code": "E006122", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006121", "nom": "EC TCHINLOVOGO", "code": "E006121", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006114", "nom": "EPP POULO", "code": "E006114", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006113", "nom": "EPP BAD DOUANE", "code": "E006113", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}, {"id": "E006110", "nom": "EPP DOUDOUVOGO", "code": "E006110", "commune": "ferkessedougou", "directeur": "", "effectif": 0, "classes": 0, "statut": "Public"}].map(function(r){ r._upd = 1; return r; });
       localStorage.setItem(ecKey, JSON.stringify(completerClassesEcoles(SEED_EC)));
       if (window.__cloudPush){ try{ window.__cloudPush(ecKey, SEED_EC); }catch(e){window.__ie&&__ie(e)} }
     }
@@ -30530,7 +30809,7 @@ function completerClassesEcoles(arr){
       var arr=null; try{ arr=JSON.parse(localStorage.getItem(k)); }catch(e){ arr=null; }
       if (Array.isArray(arr) && arr.length){
         var changed=false;
-        arr.forEach(function(e){ if (e && (!e.classes || e.classes===0)){ e.classes = classesParType(e.nom); e._upd = Date.now(); changed=true; } });
+        arr.forEach(function(e){ if (e && (!e.classes || e.classes===0)){ e.classes = classesParType(e.nom); e._upd = e._upd || 1; changed=true;   /* valeur calculée : ne redate pas l'école */ } });
         if (changed){ localStorage.setItem(k, JSON.stringify(arr)); if (window.__cloudPush){ try{ window.__cloudPush(k, arr); }catch(e){window.__ie&&__ie(e)} } }
       }
     });
@@ -30738,7 +31017,7 @@ window.addEventListener('hashchange', function(){ try { if (typeof ficheCheckHas
     if(!card || document.getElementById('login-contact')) return;
     var c=document.createElement('div'); c.id='login-contact';
     c.style.cssText='margin-top:14px;padding-top:12px;border-top:1px solid #E5E7EB;text-align:center;font-size:11.5px;line-height:1.7;color:#6b7280';
-    c.innerHTML=(window.__linkifyContacts||function(x){return x;})('\u00A9 EPLUS 2026 - Tous droits r\u00e9serv\u00e9s | Derni\u00e8re mise \u00e0 jour le samedi 26 décembre 2026 | Conception et design DIOM-2YA \u2014 contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com');
+    c.innerHTML=(window.__linkifyContacts||function(x){return x;})('\u00A9 EPLUS 2026 - Tous droits r\u00e9serv\u00e9s | Derni\u00e8re mise \u00e0 jour le dimanche 27 décembre 2026 | Conception et design DIOM-2YA \u2014 contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com');
     card.appendChild(c);
   }
   function addLoginExtras(){ try{ addBtn(); }catch(e){window.__ie&&__ie(e)} try{ addContact(); }catch(e){window.__ie&&__ie(e)} }
@@ -32342,7 +32621,7 @@ window.caBackupImport = function(ev){
 };
 
 /* 9. PARAMÈTRES & MAINTENANCE */
-var CA_DEFAULT_FOOTER = '© EPLUS 2026 - Tous droits réservés  |  Dernière mise à jour le samedi 26 décembre 2026  |  Conception et design DIOM-2YA — contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com';
+var CA_DEFAULT_FOOTER = '© EPLUS 2026 - Tous droits réservés  |  Dernière mise à jour le dimanche 27 décembre 2026  |  Conception et design DIOM-2YA — contact : +225 01-72-710-337 / 05-05-154-169. Email: diomyaya28@yahoo.fr / eplus2026@gmail.com';
 function caMeta(){
   if(!state.platformMeta){
     var saved=null; try{ saved=load('platformMeta', null); }catch(e){window.__ie&&__ie(e)}
@@ -32360,7 +32639,7 @@ function caMeta(){
   if(!m.reference) m.reference = 'CDC-IEPP-2026-001';
   if(!m.footer)    m.footer    = CA_DEFAULT_FOOTER;
   if(/10 septembre 2026/.test(m.footer) && /DIOM-2YA/.test(m.footer)){ m.footer = CA_DEFAULT_FOOTER; _verMig = true; }
-  if(/DIOM-2YA/.test(m.footer) && /Dernière mise à jour le [^|]*?\d{4}/.test(m.footer) && m.footer.indexOf('samedi 26 décembre 2026')<0){ m.footer = m.footer.replace(/Dernière mise à jour le [^|]*?\d{4}/, 'Dernière mise à jour le samedi 26 décembre 2026'); _verMig = true; }
+  if(/DIOM-2YA/.test(m.footer) && /Dernière mise à jour le [^|]*?\d{4}/.test(m.footer) && m.footer.indexOf('dimanche 27 décembre 2026')<0){ m.footer = m.footer.replace(/Dernière mise à jour le [^|]*?\d{4}/, 'Dernière mise à jour le dimanche 27 décembre 2026'); _verMig = true; }
   if(_verMig){ try{ save('platformMeta', m); }catch(e){window.__ie&&__ie(e)} }
   return m;
 }
@@ -35577,8 +35856,10 @@ function userRestoreFromTrash(trashId){
     if(on){ refreshBadge(); }
   }
   /* compteur du menu : recalculé en continu (données chargées après la connexion, ajouts, transferts, synchro) */
-  function refreshBadge(){
+  var bRef=null, bLen=-1, bU=null;
+  function refreshBadge(force){
     try{
+      var _E=state.elevesFichier; if(force!==true && _E===bRef && _E && _E.length===bLen && state.user===bU) return; bRef=_E; bLen=_E?_E.length:-1; bU=state.user;
       var b=document.getElementById('em-count-badge'); if(!b||!isMaitre()||!state.user) return;
       var n=Array.isArray(state.elevesFichier)?liste().length:0;
       if(b.textContent!==String(n)) b.textContent=n;
@@ -40555,6 +40836,7 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
       if(t.parentKey==='ecoles'&&d.nom) a.push('E:'+ekey(d.nom));
       if(t.parentKey==='personnel'){ if(d.userRef) a.push(d.userRef); if(d.secRef) a.push('S:'+d.secRef); if(/^pu_/.test(String(d.id||''))) a.push(String(d.id).slice(3)); if(d.nom) a.push('N:'+nn(d.nom)); }
     }); }catch(e){window.__ie&&__ie(e)}
+    try{ [['ecolesDeleted','E:'],['personnelDeleted','N:']].forEach(function(z){ (JSON.parse(localStorage.getItem(storeKey(z[0]))||'[]')||[]).forEach(function(t){ if(!t) return; if(t.n) a.push(z[1]+(z[1]==='E:'?ekey(t.n):nn(t.n))); var i=String(t.id||''); if(z[1]==='N:'){ if(/^pu_/.test(i)) a.push(i.slice(3)); if(/^ps_/.test(i)) a.push('S:'+i.slice(3)); } }); }); }catch(e){window.__ie&&__ie(e)}
     return a;
   }
   function setIgn(a){ try{ localStorage.setItem(storeKey('annIgnore'),JSON.stringify(a)); }catch(e){window.__ie&&__ie(e)} }
@@ -40581,7 +40863,7 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
         if(ch){ p._upd=Date.now(); changed++; }
         return;
       }
-      st.personnel.push({id:id,userRef:u.username,matricule:'',nom:nm,sexe:'',fonction:FMAP[u.role]||((window.ROLES&&ROLES[u.role]&&ROLES[u.role].short)||'Agent'),grade:'',ecole:u.ecole||'',anciennete:0,classe:u.classe||'',tel:u.tel||u.contact||'',_upd:Date.now()});
+      st.personnel.push({id:id,userRef:u.username,matricule:'',nom:nm,sexe:'',fonction:FMAP[u.role]||((window.ROLES&&ROLES[u.role]&&ROLES[u.role].short)||'Agent'),grade:'',ecole:u.ecole||'',anciennete:0,classe:u.classe||'',tel:u.tel||u.contact||'',_upd:3});   /* fiche créée automatiquement : ne l'emporte jamais sur une correction ou une suppression */
       changed++;
     });
     if(changed){ try{ save('personnel',st.personnel); }catch(e){window.__ie&&__ie(e)} try{ if(document.getElementById('rh-body')&&typeof renderRHBody==='function') renderRHBody(); }catch(e){window.__ie&&__ie(e)} }
@@ -40612,7 +40894,7 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
           if(ch){ p._upd=Date.now(); changed++; }
           return;
         }
-        st.personnel.push({id:'ps_'+e.id,secRef:e.id,secteur:sc.nom||'',matricule:String(e.matricule||'').trim(),nom:String(e.nom).trim(),sexe:'',fonction:'Instituteur adjoint (IA)',grade:'',ecole:e.ecole||'',anciennete:anc,classe:'',tel:e.contact||'',_upd:Date.now()});
+        st.personnel.push({id:'ps_'+e.id,secRef:e.id,secteur:sc.nom||'',matricule:String(e.matricule||'').trim(),nom:String(e.nom).trim(),sexe:'',fonction:'Instituteur adjoint (IA)',grade:'',ecole:e.ecole||'',anciennete:anc,classe:'',tel:e.contact||'',_upd:3});
         changed++;
       });
     });
@@ -40624,7 +40906,8 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
   try{ ['annIgnReg','recrutementCP1Deleted','recrutementMaterDeleted','effPrimaireDeleted','effPrescolaireDeleted'].forEach(function(k){ if(typeof SCOPED_KEY_LIST!=='undefined'&&SCOPED_KEY_LIST.indexOf(k)<0) SCOPED_KEY_LIST.push(k); });
     if(typeof RECORD_MERGE!=='undefined'){ ['recrutementCP1','recrutementMater','effPrimaire','effPrescolaire'].forEach(function(k){ if(!RECORD_MERGE[k]) RECORD_MERGE[k]={tomb:k+'Deleted'}; }); } }catch(e){window.__ie&&__ie(e)}
   /* 1 ter) Écoles de l'IEPP : toute école connue de la plateforme rejoint la liste des écoles et les registres (effectifs, recrutement) */
-  function ekey(x){ return String(x==null?'':x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,''); }
+  var __c=new Map(); function ekey(x){ x=x==null?'':String(x); var v=__c.get(x); if(v===undefined){ if(__c.size>40000) __c.clear(); v=ekey0(x); __c.set(x,v); } return v; }
+  function ekey0(x){ return String(x==null?'':x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,''); }
   function isMat(n){ return /^(maternelle|pr[ée]scolaire|jardin|creche|crèche)/i.test(String(n||'').trim()); }
   /* CORRECTIF 26/12/2026 : les fiches d'EXEMPLE livrées avec la plateforme (comptes, agents, effectifs fictifs) ne créent plus d'écoles */
   var _demo=null;
@@ -40682,7 +40965,7 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
         return;
       }
       var eff=nbEl[k]||f.info.effectif||0;
-      st.ecoles.push({id:'ec_'+k.toLowerCase().slice(0,24),nom:f.nom,code:f.info.code||'',commune:f.info.commune||'',directeur:f.info.directeur||'',effectif:eff,classes:f.info.classes||0,statut:f.info.statut||'Public',_auto:true,_upd:Date.now()});
+      st.ecoles.push({id:'ec_'+k.toLowerCase().slice(0,24),nom:f.nom,code:f.info.code||'',commune:f.info.commune||'',directeur:f.info.directeur||'',effectif:eff,classes:f.info.classes||0,statut:f.info.statut||'Public',_auto:true,_upd:3});
       changed++;
     });
     if(changed){ try{ save('ecoles',st.ecoles); }catch(e){window.__ie&&__ie(e)} }
@@ -40715,7 +40998,7 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
 
   /* 2) Détection des doublons (personnel, élèves, comptes) */
   var DUP={}, SEEN=null;
-  function findDup(){
+  function findDup(pre){
     var st=S(), out={}; if(!st) return out;
     function grp(list,keyFn,label,fmt){
       var m={}; (list||[]).forEach(function(x){ if(!x) return; var ks=keyFn(x); (ks||[]).forEach(function(k){ if(k) (m[k]=m[k]||[]).push(x); }); });
@@ -40723,7 +41006,7 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
     }
     if(window.DupEngine){
       [['personnel','personnel'],['eleves','élève']].forEach(function(kd){
-        window.DupEngine.scan(window.DupEngine.perimeter(kd[0]),kd[0]).forEach(function(g){ if(g.lvl<1) return;
+        ((pre&&pre[kd[0]])||window.DupEngine.scan(window.DupEngine.perimeter(kd[0]),kd[0])).forEach(function(g){ if(g.lvl<1) return;
           g.recs.forEach(function(x,i){ var o=g.recs[i===0?1:0]; if(!out[x.id]) out[x.id]={type:kd[1],why:g.reasons.join(' ; '),other:(o.nom||'')+(o.prenoms?' '+o.prenoms:'')+(o.ecole?' ('+o.ecole+')':'')}; });
         });
       });
@@ -40731,8 +41014,14 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
     grp(st.ecoles,function(e){ var r=[]; var k=ekey(e.nom); if(k) r.push('N|'+k); var c=mn(e.code); if(c) r.push('M|'+c); return r; },'école',function(o){ return (o.nom||'')+(o.code?' ['+o.code+']':''); });
     return out;
   }
-  function recompute(notify){
-    var d=findDup();
+  var tour=0;
+  function recomputeDoux(){
+    var D=window.DupEngine, moi=++tour, st=S(), u=st&&st.user; if(!D||!D.scanDoux){ recompute(true); return; }
+    function stop(){ return moi!==tour || !st.user || st.user!==u; }
+    D.scanDoux(D.perimeter('personnel'),'personnel',function(p){ D.scanDoux(D.perimeter('eleves'),'eleves',function(e){ if(!stop()){ recompute(true,{personnel:p,eleves:e}); sched(); } },stop); },stop);
+  }
+  function recompute(notify,pre){
+    var d=findDup(pre);
     SEEN=d; DUP=d;
     /* un seul message par connexion, réservé au Super administrateur, à l'Inspecteur et au Correspondant fichier */
     try{
@@ -40766,13 +41055,16 @@ body.iepp-guest .sb-link:not([data-module="rapports-rentree"]),body.iepp-guest .
   try{ new MutationObserver(sched).observe(document.body,{childList:true,subtree:true}); }catch(e){window.__ie&&__ie(e)}
 
   /* 3) Suivi : synchronisation + doublons (comptes, enseignants, élèves) */
-  var sig='', tick=0;
+  var sig='', tick=0, dernier=0;
   function signature(){ var st=S(); if(!st) return ''; var u=st.users||[], p=st.personnel||[], e=st.elevesFichier||[]; var mu=0; u.forEach(function(x){ if(x&&x._upd>mu) mu=x._upd; }); var sc=0; sc+=(st.ecoles||[]).length*1000+((st.carteScolaire||[]).length)+((st.effPrimaire||[]).length)*7+((st.effPrescolaire||[]).length)*13; try{ (load('secteurs',[])||[]).forEach(function(t){ sc+=((t&&t.enseignants)||[]).length; }); }catch(x){window.__ie&&__ie(x)} return [iepp(),u.length,mu,p.length,e.length,(e[0]||{}).id,(e[e.length-1]||{}).id,sc].join('/'); }
   function run(){
     try{
       var st=S(); if(!st||!st.user) return; tick++;
       var s=signature();
-      if(s!==sig||tick%8===0){ sig=s; syncPersonnel(); syncSecteurs(); syncEcoles(); recompute(SEEN!==null); sched(); }
+      if(s!==sig){   /* CORRECTIF 26/12/2026 : uniquement quand les données changent (avant : toutes les 16 secondes) */
+        if(Date.now()-dernier<8000) return; dernier=Date.now(); sig=s;
+        if(!window.IeppPerimetre||IeppPerimetre.complet()){ syncPersonnel(); syncSecteurs(); syncEcoles(); sig=signature(); }
+        recomputeDoux(); sched(); }
     }catch(e){ console.warn('[annuaire]',e); }
   }
   setInterval(run,2000);
@@ -41701,12 +41993,13 @@ window.__asxApi={MODEL:MODEL,SPEC:SPEC,mkGetter:mkGetter,check:check,consolidate
 (function(){
   if(window.__cxInit) return; window.__cxInit=true;
   function S(){ return window.state||null; }
-  function nn(x){ return String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().toUpperCase(); }
+  var __c=new Map(); function nn(x){ x=x==null?'':String(x); var v=__c.get(x); if(v===undefined){ if(__c.size>40000) __c.clear(); v=nn0(x); __c.set(x,v); } return v; }
+  function nn0(x){ return String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().toUpperCase(); }
   function toks(x){ return nn(x).split(' ').filter(Boolean); }
   function mk(x){ return String(x||'').replace(/\s+/g,'').toUpperCase(); }
   function ip(){ var st=S(); var v=st&&(st.activeIepp||(st.user&&st.user.iepp)); return (v&&v!=='TOUTES')?String(v).trim().toUpperCase():''; }
   function isNIA(m){ return /^NIA-/i.test(String(m||'')); }
-  function sameName(a,b){ var A=toks(a),B=toks(b); if(!A.length||!B.length) return false; var sa=A.slice().sort().join(' '), sb=B.slice().sort().join(' '); if(sa===sb) return true;
+  function sameName(a,b){ if(nn(a)===nn(b)) return !!nn(a); var A=toks(a),B=toks(b); if(!A.length||!B.length) return false; if(A.length===B.length&&A.slice().sort().join(' ')===B.slice().sort().join(' ')) return true;
     var small=A.length<=B.length?A:B, big=A.length<=B.length?B:A; return small.length>=2 && small.every(function(t){return big.indexOf(t)>=0;}); }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   /* sources de personnes de l'IEPP */
@@ -41802,13 +42095,21 @@ window.__asxApi={MODEL:MODEL,SPEC:SPEC,mkGetter:mkGetter,check:check,consolidate
     }catch(e){ console.warn('[cx]',e); } },150);
   },true);
   /* Synchronisation de fond (champs vides uniquement, même IEPP) */
-  function unique(P,nom,self){ var h=P.filter(function(x){return x.ref!==self&&sameName(nom,x.nom);}); if(!h.length) return null; var ms={}; h.forEach(function(x){ if(mk(x.mat)) ms[mk(x.mat)]=1; }); if(Object.keys(ms).length>1) return null; return h; }
+  var bgSig='';
+  /* index par mot du nom : on ne compare que les personnes qui partagent au moins deux mots (avant : tout le monde avec tout le monde) */
+  function index(P){ var m=new Map(); P.forEach(function(x){ x.tk=toks(x.nom); new Set(x.tk).forEach(function(w){ var a=m.get(w); if(!a) m.set(w,a=[]); a.push(x); }); }); P.idx=m; return P; }
+  function proches(P,nom){ var T=toks(nom), n=new Map(); new Set(T).forEach(function(w){ (P.idx.get(w)||[]).forEach(function(x){ n.set(x,(n.get(x)||0)+1); }); }); var out=[]; n.forEach(function(c,x){ if(c>=2||T.length<2||x.tk.length<2||new Set(T).size<2||new Set(x.tk).size<2) out.push(x); }); return out; }
+  function unique(P,nom,self){ var h=(P.idx?proches(P,nom):P).filter(function(x){return x.ref!==self&&sameName(nom,x.nom);}); if(!h.length) return null; var ms={}; h.forEach(function(x){ if(mk(x.mat)) ms[mk(x.mat)]=1; }); if(Object.keys(ms).length>1) return null; return h; }
   function fillEmpty(tgt,map,hits){ var ch=0; Object.keys(map).forEach(function(k){ if(String(tgt[k]==null?'':tgt[k]).trim()&&String(tgt[k])!=='0') return; for(var i=0;i<hits.length;i++){ var v=hits[i][map[k]]; if(v!=null&&String(v).trim()&&String(v)!=='0'){ tgt[k]=v; ch=1; break; } } }); return ch; }
   function bg(){
     try{
       var st=S(); if(!st||!st.user||!st.user.username||!ip()) return;
       if(!(typeof canCreateUsers==='function'&&canCreateUsers())) return;
-      var P=pool(), cu=0,cp=0,cs=0, secs=null;
+      if(window.IeppPerimetre&&!IeppPerimetre.complet()) return;
+      /* CORRECTIF 26/12/2026 : rien n'a changé depuis le dernier passage → aucun calcul */
+      var sg=[ip(),st.users.length,(st.personnel||[]).length]; [st.users,st.personnel||[]].forEach(function(L){ var m=0; L.forEach(function(x){ if(x&&x._upd>m) m=x._upd; }); sg.push(m); }); try{ sg.push((localStorage.getItem(storeKey('secteurs'))||'').length); }catch(e){} sg=sg.join('/');
+      if(sg===bgSig) return; bgSig=sg;
+      var P=index(pool()), cu=0,cp=0,cs=0, secs=null;
       (st.users||[]).forEach(function(u){ if(!u||!u.name||u.role==='superadmin'||String(u.iepp||'').trim().toUpperCase()!==ip()) return;
         var h=unique(P,u.name,u); if(!h) return; var hh=h.filter(function(x){return x.src!=='Comptes';}); if(!hh.length) return;
         var t=Object.assign({},{tel:u.tel||u.contact||''},{});
@@ -42523,7 +42824,7 @@ window.__asxApi={MODEL:MODEL,SPEC:SPEC,mkGetter:mkGetter,check:check,consolidate
     return {cp1:c,mat:m};
   }
   var _t=null;
-  function publish(){
+  function publish(){ if(window.IeppPerimetre && !IeppPerimetre.complet()) return;
     try{
       if(IEPPROLES.indexOf(U().role)<0||!R()||!R().ssBuild) return;
       var iepp=String(state.activeIepp||U().iepp||'').trim(); if(!iepp) return;
@@ -43087,8 +43388,8 @@ window.__asxApi={MODEL:MODEL,SPEC:SPEC,mkGetter:mkGetter,check:check,consolidate
     var ch=false;
     (list||[]).forEach(function(u){
       if(!u||typeof u!=='object') return;
-      if(u.pwdAdmin){ stash[u.username]=u.pwdAdmin; delete u.pwdAdmin; u._upd=Date.now(); ch=true; }
-      if(u.password && u.passwordHash){ delete u.password; u._upd=Date.now(); ch=true; }
+      if(u.pwdAdmin){ stash[u.username]=u.pwdAdmin; delete u.pwdAdmin; u._upd=(+u._upd||0)+1; ch=true; }
+      if(u.password && u.passwordHash){ delete u.password; u._upd=(+u._upd||0)+1; ch=true; }
     });
     return ch;
   }
@@ -44944,10 +45245,12 @@ window.__asxApi={MODEL:MODEL,SPEC:SPEC,mkGetter:mkGetter,check:check,consolidate
     var _a=window.recordMergeArrays;
     if(typeof _a==='function') window.recordMergeArrays=function(listKey,cloudArr,localArr,cloudTomb,localTomb){
       var out=_a.apply(this,arguments);
-      try{ var o={}; out.forEach(function(it){ o[it&&it.id]=1; }); var dropped=(Array.isArray(localArr)?localArr:[]).filter(function(it){ return it&&it.id!=null&&!o[it.id]; }); if(dropped.length){ var lt={}; (Array.isArray(localTomb)?localTomb:[]).forEach(function(t){ if(t&&t.id!=null) lt[t.id]=1; }); 
+      try{ var o={}; out.forEach(function(it){ o[it&&it.id]=1; }); var dropped=(Array.isArray(localArr)?localArr:[]).filter(function(it){ return it&&it.id!=null&&!o[it.id]&&it._upd!==1; }); if(dropped.length){
         /* CORRECTIF 26/12/2026 : une suppression récente s'applique partout (copie en Corbeille) ; les anciennes marques gardent le comportement prudent */
         var ct={}; [localTomb,cloudTomb].forEach(function(T){ (Array.isArray(T)?T:[]).forEach(function(t){ if(t&&t.id!=null) ct[t.id]=Math.max(ct[t.id]||0,t.at||0); }); });
-        var parti=[]; dropped.forEach(function(it){ if(ct[it.id]>=IEPP_DEL_CUTOFF) parti.push(it); else out.push(it); });
+        /* garde-fou : si d'anciennes marques (avant le 26/12/2026) voulaient retirer d'un coup une grande partie de la liste, on ne retire rien */
+        var vieux=dropped.filter(function(it){ return ct[it.id]<1798243200000; }).length, masse=vieux>30&&vieux>localArr.length*0.2;
+        var parti=[]; dropped.forEach(function(it){ if(ct[it.id]>=(masse?1798243200000:0)) parti.push(it); else out.push(it); });
         if(parti.length) window.__rescueLocal(listKey,parti,localArr); } }catch(e){window.__ie&&__ie(e)} /* STABLE V1 : plus aucune suppression venue d'ailleurs — l'élément local reste en place */
       return out;
     };
@@ -46835,6 +47138,18 @@ try{
   }
   var _scan = E.scan;
   E.scanLegacy = _scan;
+  /* même analyse, découpée école par école : la page reste fluide pendant le calcul */
+  E.scanDoux = function(list, kind, fin, annule){
+    var parts = {}, out = [], i = 0;
+    (list || []).forEach(function(r){ if (!r) return; var k = space(r, kind); (parts[k] = parts[k] || []).push(r); });
+    var K = Object.keys(parts).filter(function(k){ return parts[k].length > 1; });
+    (function suite(){
+      if (annule && annule()) return;
+      var t0 = performance.now();
+      while (i < K.length && performance.now() - t0 < 12){ _scan(parts[K[i++]], kind).forEach(function(grp){ var x = refine(grp, kind); if (x) out.push(x); }); }
+      if (i < K.length) setTimeout(suite, 30); else fin(out);
+    })();
+  };
   E.scan = function(list, kind){
     var parts = {}, out = [];
     (list || []).filter(Boolean).forEach(function(r){ var k = space(r, kind); (parts[k] = parts[k] || []).push(r); });
@@ -46917,7 +47232,8 @@ try{
   function ek(s){ return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,''); }
   var ROM={I:'1',II:'2',III:'3',IV:'4',V:'5',VI:'6'};
   /* clé canonique d'une école : sans accents/ponctuation, préfixes EPP/E.P.P/École primaire publique unifiés, chiffres romains → arabes */
-  function canon(nom){
+  var __c=new Map(); function canon(x){ x=x==null?'':String(x); var v=__c.get(x); if(v===undefined){ if(__c.size>40000) __c.clear(); v=canon0(x); __c.set(x,v); } return v; }
+  function canon0(nom){
     var t=String(nom==null?'':nom).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[.']/g,'').replace(/[^A-Z0-9()]+/g,' ').trim();
     t=t.replace(/^(ECOLE PRIMAIRE PUBLIQUE|ECOLE PRIMAIRE|EPPUB|EPPU|EPP|EPV|EP)\s+/,'EPP ');
     t=t.split(' ').map(function(w){ return ROM[w]||w; }).join(' ');
@@ -47166,7 +47482,7 @@ try{
    ================================================================== */
 (function(){
   'use strict';
-  var BUILD_DATE_TXT = 'samedi 26 décembre 2026';
+  var BUILD_DATE_TXT = 'dimanche 27 décembre 2026';
   var ARMOIRIES = 'data:image/jpeg;base64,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';
   function pad(n){ return n<10?'0'+n:''+n; }
   function ok(img){ return img && img.complete && img.naturalWidth>0; }
@@ -47408,6 +47724,7 @@ try{
           var raw=s.data[fk]; if(!raw) return; var arr; try{ arr=JSON.parse(raw); }catch(e){ return; } if(!Array.isArray(arr)) return;
           arr.forEach(function(r){ if(!r||typeof r!=='object'||r.id==null||have[r.id]) return; if(del===null) del=deletedIds(base); if(del[r.id]) return; have[r.id]=1; add.push(r); });
         });
+        if(window.IeppPerimetre) add = IeppPerimetre.garde(base) ? IeppPerimetre.filtre(base, add) : [];
         if(!add.length) return;
         try{ if(window.DupAntiRetour){ var tmp=add.slice(); DupAntiRetour.purge(base,tmp); add=tmp; } }catch(e){window.__ie&&__ie(e)}
         if(!add.length) return;
@@ -47455,16 +47772,15 @@ try{
   var started=false;
   function start(){
     if(started||!logged()) return; started=true;
-    setTimeout(function(){ restoreLost(false).then(function(){ snapshot(false); }); },3500);
+    setTimeout(function(){ snapshot(false); },3500);   /* CORRECTIF 26/12/2026 : la sauvegarde ne remet plus de fiches toute seule (elle ramenait des fiches supprimées) ; bouton manuel uniquement */
     setInterval(function(){ snapshot(false); },45000);
-    setInterval(function(){ restoreLost(true); },600000);
     setTimeout(checkMass,6000); setInterval(checkMass,120000);
   }
   setInterval(start,1500);
   /* nouvelle IEPP activée : revérifier */
-  try{ var _sa=window.setActiveIepp; if(typeof _sa==='function' && !_sa.__safety){ var f=function(){ var r=_sa.apply(this,arguments); setTimeout(function(){ restoreLost(false); },3000); return r; }; f.__safety=true; window.setActiveIepp=f; try{ setActiveIepp=f; }catch(e){window.__ie&&__ie(e)} } }catch(e){window.__ie&&__ie(e)}
+  try{ var _sa=window.setActiveIepp; if(typeof _sa==='function' && !_sa.__safety){ var f=function(){ var r=_sa.apply(this,arguments); return r; }; f.__safety=true; window.setActiveIepp=f; try{ setActiveIepp=f; }catch(e){window.__ie&&__ie(e)} } }catch(e){window.__ie&&__ie(e)}
   /* après une synchronisation réussie : les fiches tirées du cloud ont pu en retirer */
-  try{ var _ub=window.updateSyncBadge; if(typeof _ub==='function' && !_ub.__safety){ var g=function(txt,color){ var r=_ub.apply(this,arguments); try{ if(color==='#2A9D8F'&&/Synchronis/i.test(txt)) setTimeout(function(){ restoreLost(true); },4000); }catch(e){window.__ie&&__ie(e)} return r; }; g.__safety=true; window.updateSyncBadge=g; } }catch(e){window.__ie&&__ie(e)}
+  try{ var _ub=window.updateSyncBadge; if(typeof _ub==='function' && !_ub.__safety){ var g=function(txt,color){ var r=_ub.apply(this,arguments); try{  }catch(e){window.__ie&&__ie(e)} return r; }; g.__safety=true; window.updateSyncBadge=g; } }catch(e){window.__ie&&__ie(e)}
   document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') snapshot(false); });
   window.addEventListener('pagehide', function(){ snapshot(false); });
 })();
@@ -47763,7 +48079,6 @@ try{
           if(e.code){ var c=String(e.code).trim().toUpperCase(); if(c!==e.code){ e.code=c; ch=true; } }
           if(ch){ n++; }   /* donnée dérivée : pas de nouvelle date de modification (sinon une école supprimée ailleurs reviendrait) */
         });
-        if(n){ try{ localStorage.setItem(storeKey('ecoles'),JSON.stringify(state.ecoles)); }catch(x){window.__ie&&__ie(x)} }
         return n;
       }catch(x){ return 0; }
     }
@@ -49002,5 +49317,100 @@ html{scrollbar-gutter:stable}
   #sync-badge{white-space:normal}
 }
 </style>
+<style id="iepp-menus-css">
+.fam-cache{display:none!important}
+#fam-bar{display:none;gap:6px;overflow-x:auto;padding:10px 18px 0;-webkit-overflow-scrolling:touch}
+#fam-bar.on{display:flex}
+#fam-bar button{flex:0 0 auto;border:1px solid var(--line,#E5E7EB);background:#fff;color:#334155;border-radius:999px;padding:8px 14px;font:600 13px system-ui,'Segoe UI',sans-serif;cursor:pointer;white-space:nowrap}
+#fam-bar button:hover{border-color:#009E60;color:#00754A}
+#fam-bar button.on{background:#00754A;border-color:#00754A;color:#fff}
+#fam-bar button:focus-visible{outline:3px solid #F77F00;outline-offset:2px}
+@media print{#fam-bar{display:none!important}}
+</style>
+<script id="iepp-menus-regroupes">
+/* MENUS REGROUPÉS (27/12/2026) : une seule entrée de menu par sujet ; les pages du même sujet sont en onglets en haut de l'écran.
+   Aucune page n'est supprimée, aucun droit n'est modifié : un onglet n'apparaît que si le profil avait déjà le menu. */
+(function(){
+  'use strict';
+  /* [icône, nom du menu, pages…]   page = [module, nom de l'onglet, 1 = déjà en onglet dans la page (menu retiré, pas de doublon)] */
+  var FAM = [
+    ['📑','Rapports du service et de rentrée',['rapportage-services','Rapportage du service'],['rapports-rentree','Rentrée et trimestres'],['rapport-general','Rapport général']],
+    ['🗂️','Données et doublons',['donnees','Recherche et gestion'],['doublons','Doublons']],
+    ['📈','Statistiques',['statistiques','Vue générale'],['stat-recrutement','Recrutement et points'],['stat-situation','Situation statistique'],['stat-effectifs','Effectifs par niveau']],
+    ['📋','Fiches statistiques',['fiche-prescolaire','Préscolaire'],['fiche-primaire','Primaire'],['fiche-alphabetisation','Alphabétisation'],['fiche-islamique','Structures islamiques'],['remontees','Remontées'],['fiche-generateur','Créer une fiche']],
+    ['🗺️','Carte scolaire',['carte-prescolaire','Préscolaire'],['carte-primaire','Primaire'],['carte-secondaire','Secondaire'],['carte-rapport','Assises']],
+    ['🏫','Écoles',['ecoles','Gestion des écoles'],['fichier-ecoles','Codes des écoles']],
+    ['👤','Élèves',['fichier-eleves','Fichier des élèves'],['immatriculation','Immatriculation'],['cartes-scolaires','Cartes scolaires'],['sans-extrait','Sans extrait'],['abs-eleves','Absences des élèves']],
+    ['📝','Notes et compositions',['notes-compos','Remontée des notes'],['etat-compositions','État des compositions'],['perroquet-notes','Le Perroquet']],
+    ['✅','Test ASER',['aser','Résultats'],['aser-livret','Livret'],['aser-ace','Vérification'],['aser-stats','Études et analyses']],
+    ['🎯','Conseiller CPPP / CPI',['cpi','Espace conseiller'],['cpi-admin','Espace conseiller',1],['secteurs','Secteurs']],
+    ['🔤','Alphabétisation et structures islamiques',['alpha','Alphabétisation'],['alpha-eco','',1],['alpha-cal','',1],['alpha-pass','',1],['islam','Structures islamiques'],['alpha-sup','Rapport du superviseur'],['enf-bull','Bulletins ENF']],
+    ['📅','Autorisations d’absence',['absences','Demandes à traiter'],['mes-absences','Mes demandes']],
+    ['📚','Espace Bibliothèque',['bibliotheque-espace','Espace'],['svc-biblio-mat','Matrice d’activités'],['svc-biblio-perm','Activités permanentes']],
+    ['🎒','Ma classe',['ma-classe','Ma classe'],['fiche-classe','Fiche de la classe'],['em-eleves','Élèves']],
+    ['📊','Notes de ma classe',['em-saisie','Saisie des notes'],['em-resultats','Résultats'],['em-stats','Statistiques'],['em-bulletins','Bulletins'],['em-dfa','DFA (fin d’année)']],
+    ['🏫','Mon école',['mon-ecole','Mon école'],['conso-ecole','Consolidation']],
+    ['🔐','Comptes utilisateurs',['users','Comptes']]
+  ];
+  var groupes = {}, sig = '';
+  function st(){ try { return state; } catch(e){ return null; } }
+  function permis(el){   /* affiché par les règles de droits de la plateforme (sans tenir compte du regroupement) */
+    if (el.style.display === 'none') return false;
+    var s = el.closest('.sb-section'); return !(s && s.style.display === 'none');
+  }
+  function etiquette(el, ico, txt){
+    var sp = [].filter.call(el.children, function(x){ return x.tagName === 'SPAN' && !/sb-icon|badge|chev|count/.test(x.className); })[0]; if (!sp) return;
+    if (el.__nom === undefined) { el.__nom = sp.textContent; var i0 = el.querySelector('.sb-icon'); el.__ico = i0 ? i0.textContent : ''; }
+    var v = txt || el.__nom, i = el.querySelector('.sb-icon'); if (sp.textContent !== v) sp.textContent = v;
+    var w = txt ? ico : el.__ico; if (i && w && i.textContent !== w) i.textContent = w;
+  }
+  function ranger(){
+    var bar = document.getElementById('sidebar'), s = st(); if (!bar || !s || !s.user) return;
+    var L = [].slice.call(bar.querySelectorAll('.sb-link[data-module]'));
+    var ns = s.user.username + '|' + s.user.role + '|' + L.map(function(e){ return e.dataset.module + (permis(e) ? 1 : 0); }).join();
+    if (ns !== sig){
+      sig = ns; groupes = {};
+      L.forEach(function(e){ e.classList.remove('fam-cache'); });
+      FAM.forEach(function(F){
+        var pages = [], liens = [];
+        F.slice(2).forEach(function(p){ var x = L.filter(function(e){ return e.dataset.module === p[0] && permis(e); }); if (!x.length) return; if (!p[2] || !pages.length) pages.push(p); liens = liens.concat(x); });
+        if (!liens.length) return;
+        /* le menu gardé est celui de la première page du sujet */
+        var tete = liens.filter(function(e){ return e.dataset.module === pages[0][0]; }).pop();
+        liens.forEach(function(e){ e.classList.toggle('fam-cache', e !== tete); });
+        var multi = pages.length > 1; etiquette(tete, F[0], multi || F[1] === 'Comptes utilisateurs' ? F[1] : '');
+        F.slice(2).forEach(function(p){ groupes[p[0]] = { tete: tete, pages: multi ? pages : [], nom: F[1] }; });
+      });
+      /* groupes et sous-titres devenus vides ; groupe qui ne contient plus qu'une entrée : ouvert d'office */
+      bar.querySelectorAll('.sb-group').forEach(function(g){
+        var sub = g.querySelector('.sb-sub'); if (!sub) return;
+        var n = [].filter.call(sub.querySelectorAll('.sb-link,a'), function(e){ return e.style.display !== 'none' && !e.classList.contains('fam-cache'); }).length;
+        g.classList.toggle('fam-cache', !n); g.classList.toggle('fam-un', n === 1); if (n === 1) g.classList.add('open');
+      });
+      bar.querySelectorAll('.sb-sub-section').forEach(function(t){ var e = t.nextElementSibling, n = 0; while (e && !e.classList.contains('sb-sub-section')){ if ((e.matches('.sb-link,a') || e.querySelector('.sb-link')) && e.style.display !== 'none' && !e.classList.contains('fam-cache')) n++; e = e.nextElementSibling; } t.classList.toggle('fam-cache', !n); });
+      bar.querySelectorAll('.sb-nest-alpha').forEach(function(d){ d.classList.toggle('fam-cache', ![].some.call(d.querySelectorAll('.sb-link'), function(e){ return e.style.display !== 'none' && !e.classList.contains('fam-cache'); })); });
+    }
+    onglets(L);
+  }
+  var barre = '';
+  function onglets(L){
+    var c = document.getElementById('content'), s = st(); if (!c) return;
+    var b = document.getElementById('fam-bar'); if (!b){ b = document.createElement('div'); b.id = 'fam-bar'; b.setAttribute('role','tablist'); c.parentNode.insertBefore(b, c); b.addEventListener('click', function(e){ var x = e.target.closest('button'); if (x) window.navigate(x.dataset.m); }); }
+    var m = s.module, G = groupes[m], P = G ? G.pages : [], act = m;
+    if (P.length && !P.some(function(p){ return p[0] === m; })) act = P[0][0];
+    var k = sig + '|' + (P.length ? G.nom + '|' + act : '');
+    if (k !== barre){
+      barre = k; b.className = P.length ? 'on' : ''; b.setAttribute('aria-label', P.length ? G.nom : '');
+      b.innerHTML = P.map(function(p){ return '<button type="button" role="tab" data-m="' + p[0] + '" aria-selected="' + (p[0] === act) + '"' + (p[0] === act ? ' class="on"' : '') + '>' + p[1] + '</button>'; }).join('');
+      var on = b.querySelector('.on'); if (on && b.scrollWidth > b.clientWidth) b.scrollLeft = Math.max(0, on.offsetLeft - 40);
+    }
+    if (G && G.tete && (!G.tete.classList.contains('active') || L.filter(function(e){ return e.classList.contains('active'); }).length > 1)) { L.forEach(function(e){ e.classList.toggle('active', e === G.tete); }); }
+  }
+  var _n = window.navigate;
+  if (typeof _n === 'function'){ var w = function(){ var r = _n.apply(this, arguments); try { ranger(); } catch(e){ window.__ie&&__ie(e); } return r; }; Object.keys(_n).forEach(function(x){ w[x] = _n[x]; }); window.navigate = w; try { navigate = w; } catch(e){} }
+  setInterval(function(){ if (document.hidden) return; try { ranger(); } catch(e){ window.__ie&&__ie(e); } }, 1200);
+  window.IeppMenus = { ranger: function(){ sig = ''; ranger(); }, groupes: function(){ return groupes; } };
+})();
+</script>
 </body>
 </html>
